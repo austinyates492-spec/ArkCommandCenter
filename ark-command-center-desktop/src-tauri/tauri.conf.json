@@ -6,5 +6,5 @@
   "build":{"beforeDevCommand":"npm run dev","devUrl":"http://127.0.0.1:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
   "app":{"windows":[{"title":"ArkTribeHQ","width":1440,"height":900,"minWidth":700,"minHeight":520}],"security":{"csp":null}},
   "bundle":{"active":true,"targets":["nsis"],"icon":["icons/icon.png","icons/icon.ico"],"createUpdaterArtifacts":true},
-  "plugins":{"updater":{"pubkey":"dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZDRkQ5NkI2REU0QjY5NzAKUldSd2FVdmV0cGI5YkNJNWZnVWh2MHdXREVlME5xdFhKNllXa1ltSnhjZEI2QUV6a2hyREtxdGwK","endpoints":["https://ark-command-center-api-production.up.railway.app/api/v1/updates/check/{{target}}/{{arch}}/{{current_version}}"]}}
+  "plugins":{"updater":{"pubkey":"dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZDRkQ5NkI2REU0QjY5NzAKUldSd2FVdmV0cGI5YkNJNWZnVWh2MHdXREVlME5xdFhKNllXa1ltSnhjZEI2QUV6a2hyREtxdGwK","endpoints":["https://api.arktribehq.com/api/v1/updates/check/{{target}}/{{arch}}/{{current_version}}"]}}
 }
