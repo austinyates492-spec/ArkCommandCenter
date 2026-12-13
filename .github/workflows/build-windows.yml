@@ -48,10 +48,10 @@ jobs:
       - name: Build signed Windows installer and publish secure in-app update
         shell: pwsh
         env:
-          VITE_API_URL: https://ark-command-center-api-production.up.railway.app
+          VITE_API_URL: https://api.arktribehq.com
         run: |
           $ErrorActionPreference = 'Stop'
-          $base = 'https://ark-command-center-api-production.up.railway.app/api/v1/updates'
+          $base = 'https://api.arktribehq.com/api/v1/updates'
           function Get-ReleaseAuth {
             $identity = Invoke-RestMethod -Method Get -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=ark-command-center-updates" -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }
             return @{ Authorization = "Bearer $($identity.value)" }
