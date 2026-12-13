@@ -9,11 +9,17 @@ export default function CloudAccount({cloud}){
  const [rememberMe,setRememberMe]=useState(true);
  const [working,setWorking]=useState(false);
  const [tribe,setTribe]=useState(null);
+ const [members,setMembers]=useState([]);
+ const [managing,setManaging]=useState(false);
+ const [managementError,setManagementError]=useState('');
  useEffect(()=>{
   let cancelled=false;
   setTribe(null);
-  if(cloud.token)void request('/tribe/info',cloud.token).then(result=>{
-   if(!cancelled)setTribe(result.tribe);
+  if(cloud.token)void request('/tribe/info',cloud.token).then(async result=>{
+   if(cancelled)return;
+   setTribe(result.tribe);
+   if(result.tribe?.isOwner){const roster=await request('/tribe/members',cloud.token);if(!cancelled)setMembers(roster.members||[]);}
+   else setMembers([]);
   }).catch(()=>{});
   return()=>{cancelled=true;};
  },[cloud.token]);
@@ -47,7 +53,13 @@ export default function CloudAccount({cloud}){
   </section>:<><section className="panel cloud-profile"><div className="panelhead"><h2><ShieldCheck size={20}/> {cloud.user.displayName}</h2><span className={'badge '+(cloud.status==='connected'?'green':'gold')}>{cloud.status==='connected'?'CLOUD CONNECTED':cloud.status.toUpperCase().replaceAll('-',' ')}</span></div>
    <p>{cloud.user.email}</p>
    <p><strong>Tribe:</strong> {tribe?.name||cloud.user.tribeName||'Loading...'}</p>
-   {tribe&&<div className="cloud-invite"><span>Invite code for your tribe ({tribe.memberCount}/{tribe.memberLimit} members)</span><code style={{display:'block',overflowWrap:'anywhere',margin:'8px 0'}}>{tribe.inviteCode}</code><button className="ghost" onClick={()=>navigator.clipboard?.writeText(tribe.inviteCode)}>Copy invite code</button></div>}
+   {tribe&&<div className="cloud-invite"><span>{tribe.memberCount}/{tribe.memberLimit} tribe members</span>
+    {tribe.isOwner?<><p className="cloud-hint">Share this private code with people you want to invite.</p><code style={{display:'block',overflowWrap:'anywhere',margin:'8px 0'}}>{tribe.inviteCode}</code>
+     <div className="cloud-actions"><button className="ghost" onClick={()=>navigator.clipboard?.writeText(tribe.inviteCode)}>Copy invite code</button>
+      <button className="ghost" disabled={managing} onClick={async()=>{setManaging(true);setManagementError('');try{const result=await request('/tribe/invite',cloud.token,'POST',{});setTribe(p=>({...p,inviteCode:result.inviteCode}));}catch(e){setManagementError(e.message);}finally{setManaging(false);}}}>Regenerate code</button></div>
+     <div className="cloud-members"><h3>Members</h3>{members.map(member=><div className="cloud-member" key={member.id}><span><strong>{member.displayName}</strong><small>{member.email} · {member.role==='owner'?'Owner':'Member'}</small></span>{member.role!=='owner'&&<button className="ghost danger" disabled={managing} onClick={async()=>{if(!window.confirm('Remove this member from your tribe?'))return;setManaging(true);setManagementError('');try{await request('/tribe/members/'+member.id,cloud.token,'DELETE');setMembers(p=>p.filter(x=>x.id!==member.id));setTribe(p=>({...p,memberCount:Math.max(1,p.memberCount-1)}));}catch(e){setManagementError(e.message);}finally{setManaging(false);}}}>Remove</button>}</div>)}</div>
+    </>:<p className="cloud-hint">Your tribe owner manages invitations and membership.</p>}
+    {managementError&&<div className="notice cloud-error">{managementError}</div>}</div>}
    <p className="cloud-hint">Personal saves include your cluster settings, theme and personal crafting projects. Shared timers, tribe crafting and server intel stay private to your tribe, even when other tribes use ArkTribeHQ.</p>
    {cloud.status==='choose-data'&&<div className="cloud-choice"><strong>This PC and the cloud contain different data.</strong><p>Choose which copy to use. Keeping this PC's data replaces the cloud copy on the next sync. Downloading cloud data replaces the matching data on this PC.</p><div className="cloud-actions"><button className="primary" onClick={cloud.chooseCloud}><Cloud size={16}/> Use cloud data</button><button className="ghost" onClick={cloud.chooseLocal}><CloudUpload size={16}/> Keep this PC's data</button></div></div>}
    {cloud.error&&<div className="notice cloud-error">{cloud.error}</div>}
