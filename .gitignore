@@ -7,3 +7,7 @@ ark-updater-signing.key.pub
 **/dist/
 **/src-tauri/target/
 **/.env
+
+# Home-server secrets and local database backups.
+.env
+backups/
