@@ -5,6 +5,8 @@ import {join,resolve,sep,extname} from 'node:path';
 
 const root=resolve('dist');
 const port=Number(process.env.PORT||3000);
+const defaultApiOrigin='https://api.arktribehq.com';
+const apiOrigin=(()=>{try{return new URL(process.env.API_ORIGIN||defaultApiOrigin).origin;}catch{return defaultApiOrigin;}})();
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
  '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json',
  '.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg',
@@ -34,7 +36,7 @@ const server=http.createServer(async(req,res)=>{
   'X-Content-Type-Options':'nosniff',
   'Referrer-Policy':'strict-origin-when-cross-origin',
   'X-Frame-Options':'DENY',
-  'Content-Security-Policy':"default-src 'self'; connect-src 'self' https://ark-command-center-api-production.up.railway.app; img-src 'self' https: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; font-src 'self' https://fonts.gstatic.com data:; frame-src https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy':`default-src 'self'; connect-src 'self' ${apiOrigin}; img-src 'self' https: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self'; font-src 'self' https://fonts.gstatic.com data:; frame-src https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
  });
  if(req.method==='HEAD'){res.end();return;}
  createReadStream(file).pipe(res);

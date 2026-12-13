@@ -1,0 +1,78 @@
+name: arktribehq
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arktribehq}
+      POSTGRES_USER: ${POSTGRES_USER:-arktribehq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - arktribehq-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-arktribehq} -d ${POSTGRES_DB:-arktribehq}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ark-internal]
+
+  api:
+    build:
+      context: ./ark-command-center-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-arktribehq}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-arktribehq}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      MAX_MEMBERS: ${MAX_MEMBERS:-6}
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://arktribehq.com}
+      UPDATE_PUBLIC_ORIGIN: ${UPDATE_PUBLIC_ORIGIN:-https://api.arktribehq.com}
+      INVITE_CODE: ${INVITE_CODE:-}
+      TAURI_SIGNING_PRIVATE_KEY: ${TAURI_SIGNING_PRIVATE_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    networks: [ark-internal]
+
+  web:
+    build:
+      context: ./ark-command-center-desktop
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://api.arktribehq.com}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      API_ORIGIN: ${API_ORIGIN:-https://api.arktribehq.com}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: [ark-internal]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks: [ark-internal]
+
+volumes:
+  arktribehq-db:
+
+networks:
+  ark-internal:
+    driver: bridge

@@ -3,7 +3,6 @@ import {randomBytes} from 'node:crypto';
 import {Pool} from 'pg';
 import {hashPassword,verifyPassword,signAccessToken,verifyAccessToken,newRefreshToken,hashRefreshToken} from './security.js';
 import {initializeTribeTables,startTribeBroadcast,handleTribe} from './tribe-routes.js';
-import {resetAccountsOnce,resetAllAccountDataOnce} from './account-reset.js';
 import {initializeLiveCatalog,latestLiveCatalog,startCatalogRefresh} from './live-catalog.js';
 import {initializeUpdater,handleUpdater} from './updater.js';
 
@@ -11,10 +10,9 @@ const PORT=Number(process.env.PORT||3000);
 const DATABASE_URL=process.env.DATABASE_URL;
 const JWT_SECRET=process.env.JWT_SECRET;
 const INVITE_CODE=process.env.INVITE_CODE;
-const MAX_MEMBERS=Math.max(1,Math.min(50,Number(process.env.MAX_MEMBERS||6)));
-const MAX_PUBLIC_TRIBE_MEMBERS=50;
-if(!DATABASE_URL||!JWT_SECRET||JWT_SECRET.length<32||!INVITE_CODE||INVITE_CODE.length<12){
- console.error('Missing or weak DATABASE_URL, JWT_SECRET or INVITE_CODE.');
+const MAX_MEMBERS=Math.max(1,Math.min(6,Number.isInteger(Number(process.env.MAX_MEMBERS||6))?Number(process.env.MAX_MEMBERS||6):6));
+if(!DATABASE_URL||!JWT_SECRET||JWT_SECRET.length<32){
+ console.error('Missing DATABASE_URL or weak JWT_SECRET.');
  process.exit(1);
 }
 
@@ -42,8 +40,8 @@ async function authorize(req){
  const match=/^Bearer (\S+)$/.exec(req.headers.authorization||'');
  const claims=verifyAccessToken(match?.[1],JWT_SECRET);
  if(!claims)fail(401,'Sign in required.');
- const {rows}=await pool.query(`SELECT m.id,m.email,m.display_name,m.tribe_id,
-   t.name AS tribe_name FROM members m JOIN tribes t ON t.id=m.tribe_id WHERE m.id=$1`,[claims.sub]);
+ const {rows}=await pool.query(`SELECT m.id,m.email,m.display_name,m.tribe_id,m.role,
+   t.name AS tribe_name,t.owner_member_id FROM members m JOIN tribes t ON t.id=m.tribe_id WHERE m.id=$1`,[claims.sub]);
  if(!rows.length)fail(401,'Account not found.');
  return rows[0];
 }
@@ -57,7 +55,7 @@ function validateState(value,type){
  }else if(!Array.isArray(value.servers)||value.servers.length>1000)fail(400,'Invalid server list.');
 }
 function identity(user){return {id:user.id,email:user.email,displayName:user.display_name,
- tribeId:user.tribe_id,tribeName:user.tribe_name};}
+ tribeId:user.tribe_id,tribeName:user.tribe_name,role:user.role||'member',isOwner:user.role==='owner'||user.owner_member_id===user.id};}
 function checkedTribeName(input){const value=String(input||'').trim();if(value.length<2||value.length>60)fail(400,'Tribe name must be 2–60 characters.');return value;}
 function newTribeInviteCode(){return 'TRIBE-'+randomBytes(16).toString('hex').toUpperCase();}
 async function createAuthSession(user,rememberMe,db=pool){
@@ -107,17 +105,18 @@ async function handle(req,res){
    let tribe;
    if(creating){
     const result=await client.query(`INSERT INTO tribes(name,invite_code,member_limit)
-      VALUES($1,$2,$3) RETURNING id,name,invite_code,member_limit`,[tribeName,newTribeInviteCode(),MAX_PUBLIC_TRIBE_MEMBERS]);
+      VALUES($1,$2,$3) RETURNING id,name,invite_code,member_limit`,[tribeName,newTribeInviteCode(),MAX_MEMBERS]);
     tribe=result.rows[0];
    }else{
     // A row lock makes the member cap atomic even under simultaneous registrations.
-    const result=await client.query('SELECT id,name,invite_code,member_limit FROM tribes WHERE invite_code=$1 FOR UPDATE',[inviteCode]);
+    const result=await client.query('SELECT id,name,invite_code,member_limit,owner_member_id FROM tribes WHERE invite_code=$1 FOR UPDATE',[inviteCode]);
     if(!result.rows.length)fail(403,'Invalid tribe invite code.');
     tribe=result.rows[0];
     const count=await client.query('SELECT COUNT(*)::int AS count FROM members WHERE tribe_id=$1',[tribe.id]);
     if(count.rows[0].count>=tribe.member_limit)fail(403,'This tribe has reached its member limit.');
    }
-   const result=await client.query('INSERT INTO members(email,display_name,password_hash,tribe_id) VALUES($1,$2,$3,$4) RETURNING id,email,display_name,tribe_id',[email,name,hashed,tribe.id]);
+   const result=await client.query('INSERT INTO members(email,display_name,password_hash,tribe_id,role) VALUES($1,$2,$3,$4,$5) RETURNING id,email,display_name,tribe_id,role',[email,name,hashed,tribe.id,(creating||!tribe.owner_member_id)?'owner':'member']);
+   if(creating||!tribe.owner_member_id)await client.query('UPDATE tribes SET owner_member_id=$1 WHERE id=$2',[result.rows[0].id,tribe.id]);
    const response=await createAuthSession({...result.rows[0],tribe_name:tribe.name},input.rememberMe,client);
    await client.query('COMMIT');
    return json(res,201,response);
@@ -127,7 +126,7 @@ async function handle(req,res){
  if(method==='POST'&&url.pathname==='/api/v1/auth/login'){
   if(rateLimit(req,'login'))fail(429,'Too many attempts. Try again later.');
   const input=await bodyJson(req);const email=checkedEmail(input.email);
-  const {rows}=await pool.query(`SELECT m.id,m.email,m.display_name,m.password_hash,m.tribe_id,t.name AS tribe_name
+  const {rows}=await pool.query(`SELECT m.id,m.email,m.display_name,m.password_hash,m.tribe_id,m.role,t.name AS tribe_name,t.owner_member_id
     FROM members m JOIN tribes t ON t.id=m.tribe_id WHERE m.email=$1`,[email]);
   // Always do an expensive hash check to avoid distinguishable account timing.
   const candidate=rows[0]?.password_hash||'scrypt$00000000000000000000000000000000$'+'0'.repeat(128);
@@ -144,7 +143,7 @@ async function handle(req,res){
     WHERE token_hash=$1 AND expires_at>NOW() RETURNING member_id`,
    [previousHash,hashRefreshToken(replacement)]);
   if(!rows.length)fail(401,'Remembered session expired. Sign in again.');
-  const members=await pool.query(`SELECT m.id,m.email,m.display_name,m.tribe_id,t.name AS tribe_name
+  const members=await pool.query(`SELECT m.id,m.email,m.display_name,m.tribe_id,m.role,t.name AS tribe_name,t.owner_member_id
     FROM members m JOIN tribes t ON t.id=m.tribe_id WHERE m.id=$1`,[rows[0].member_id]);
   if(!members.rows.length)fail(401,'Account no longer exists. Create a new account.');
   const user=members.rows[0];return json(res,200,{user:identity(user),token:signAccessToken(user,JWT_SECRET),refreshToken:replacement});
@@ -157,10 +156,11 @@ async function handle(req,res){
  if(method==='GET'&&url.pathname==='/api/v1/auth/me')return json(res,200,{user:identity(await authorize(req))});
  if(method==='GET'&&url.pathname==='/api/v1/tribe/info'){
   const user=await authorize(req);
-  const {rows}=await pool.query(`SELECT t.id,t.name,t.invite_code,t.member_limit,
+  const {rows}=await pool.query(`SELECT t.id,t.name,t.invite_code,t.member_limit,t.owner_member_id,
     (SELECT COUNT(*)::int FROM members WHERE tribe_id=t.id) AS member_count
     FROM tribes t WHERE t.id=$1`,[user.tribe_id]);
-  const tribe=rows[0];return json(res,200,{tribe:{id:tribe.id,name:tribe.name,inviteCode:tribe.invite_code,
+  const tribe=rows[0];return json(res,200,{tribe:{id:tribe.id,name:tribe.name,role:user.role,
+    isOwner:tribe.owner_member_id===user.id,inviteCode:tribe.owner_member_id===user.id?tribe.invite_code:null,
     memberCount:tribe.member_count,memberLimit:tribe.member_limit}});
  }
  if(await handleTribe(req,res,{pool,authorize,bodyJson,json}))return;
@@ -210,6 +210,8 @@ async function initialize(){
   legacy BOOLEAN NOT NULL DEFAULT FALSE,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
  )`);
  await pool.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS tribe_id UUID REFERENCES tribes(id)');
+ await pool.query("ALTER TABLE members ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member'");
+ await pool.query('ALTER TABLE tribes ADD COLUMN IF NOT EXISTS owner_member_id UUID REFERENCES members(id) ON DELETE SET NULL');
  // Preserve every existing account under the original invite code and member cap.
  const client=await pool.connect();
  try{
@@ -219,10 +221,14 @@ async function initialize(){
   let legacyId=legacy.rows[0]?.id;
   if(!legacyId){
    const result=await client.query(`INSERT INTO tribes(name,invite_code,member_limit,legacy)
-     VALUES('Original Tribe',$1,$2,TRUE) RETURNING id`,[INVITE_CODE,MAX_MEMBERS]);
+     VALUES('Original Tribe',$1,$2,TRUE) RETURNING id`,[INVITE_CODE&&INVITE_CODE.length>=12?INVITE_CODE:newTribeInviteCode(),MAX_MEMBERS]);
    legacyId=result.rows[0].id;
   }
   await client.query('UPDATE members SET tribe_id=$1 WHERE tribe_id IS NULL',[legacyId]);
+  await client.query('UPDATE tribes SET member_limit=LEAST(member_limit,$1)',[MAX_MEMBERS]);
+  await client.query(`UPDATE tribes t SET owner_member_id=(SELECT m.id FROM members m WHERE m.tribe_id=t.id ORDER BY m.created_at ASC,m.id ASC LIMIT 1)
+    WHERE t.owner_member_id IS NULL AND EXISTS(SELECT 1 FROM members m WHERE m.tribe_id=t.id)`);
+  await client.query(`UPDATE members m SET role='owner' FROM tribes t WHERE t.id=m.tribe_id AND t.owner_member_id=m.id AND m.role<>'owner'`);
   await client.query('COMMIT');
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
  await pool.query('ALTER TABLE members ALTER COLUMN tribe_id SET NOT NULL');
@@ -248,8 +254,6 @@ async function initialize(){
  await initializeTribeTables(pool);
  await initializeLiveCatalog(pool);
  await initializeUpdater(pool);
- await resetAccountsOnce(pool);
- await resetAllAccountDataOnce(pool);
 }
 
 const server=http.createServer((req,res)=>{handle(req,res).catch(error=>{
