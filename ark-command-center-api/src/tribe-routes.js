@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {Client} from 'pg';
 import {normalizeScoutingNote,serializeScoutingNote} from './scouting-notes.js';
 import {normalizeTimer,normalizeTimerAdjustment,normalizeTimerEdit,normalizeTimerSound,normalizeCrafting,normalizeServer,serializeTimer,serializeServer,serializeCraft} from './tribe-logic.js';
@@ -155,6 +155,29 @@ export async function handleTribe(req,res,options){
  }
  if(!path.startsWith('/api/v1/tribe/'))return false;
  const user=await authorize(req);
+
+ if(path==='/api/v1/tribe/members'&&method==='GET'){
+  if(user.role!=='owner')throw Object.assign(new Error('Only the tribe owner can manage members.'),{status:403});
+  const {rows}=await pool.query(`SELECT id,email,display_name,role,created_at FROM members
+    WHERE tribe_id=$1 ORDER BY CASE WHEN role='owner' THEN 0 ELSE 1 END,created_at ASC,id ASC`,[user.tribe_id]);
+  json(res,200,{members:rows.map(row=>({id:row.id,email:row.email,displayName:row.display_name,role:row.role,createdAt:row.created_at}))});return true;
+ }
+ if(path==='/api/v1/tribe/invite'&&method==='POST'){
+  if(user.role!=='owner')throw Object.assign(new Error('Only the tribe owner can regenerate the invite code.'),{status:403});
+  const inviteCode='TRIBE-'+randomBytes(16).toString('hex').toUpperCase();
+  const {rows}=await pool.query('UPDATE tribes SET invite_code=$1 WHERE id=$2 AND owner_member_id=$3 RETURNING invite_code',[inviteCode,user.tribe_id,user.id]);
+  if(!rows.length)throw Object.assign(new Error('Tribe ownership could not be verified.'),{status:403});
+  json(res,200,{inviteCode:rows[0].invite_code});return true;
+ }
+ const memberMatch=/^\\/api\\/v1\\/tribe\\/members\\/([a-f0-9-]{36})$/i.exec(path);
+ if(method==='DELETE'&&memberMatch){
+  if(user.role!=='owner')throw Object.assign(new Error('Only the tribe owner can remove members.'),{status:403});
+  const memberId=memberMatch[1];if(!UUID.test(memberId))bad('Invalid member ID.');
+  if(memberId===user.id)throw Object.assign(new Error('The tribe owner cannot remove their own account.'),{status:400});
+  const {rows}=await pool.query(`DELETE FROM members WHERE id=$1 AND tribe_id=$2 AND role<>'owner' RETURNING id`,[memberId,user.tribe_id]);
+  if(!rows.length)throw Object.assign(new Error('Member not found in your tribe.'),{status:404});
+  json(res,200,{ok:true,memberId});return true;
+ }
 
  if(path==='/api/v1/tribe/timers'){
   if(method==='GET'){
