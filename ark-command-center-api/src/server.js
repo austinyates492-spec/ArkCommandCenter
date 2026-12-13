@@ -109,14 +109,14 @@ async function handle(req,res){
     tribe=result.rows[0];
    }else{
     // A row lock makes the member cap atomic even under simultaneous registrations.
-    const result=await client.query('SELECT id,name,invite_code,member_limit FROM tribes WHERE invite_code=$1 FOR UPDATE',[inviteCode]);
+    const result=await client.query('SELECT id,name,invite_code,member_limit,owner_member_id FROM tribes WHERE invite_code=$1 FOR UPDATE',[inviteCode]);
     if(!result.rows.length)fail(403,'Invalid tribe invite code.');
     tribe=result.rows[0];
     const count=await client.query('SELECT COUNT(*)::int AS count FROM members WHERE tribe_id=$1',[tribe.id]);
     if(count.rows[0].count>=tribe.member_limit)fail(403,'This tribe has reached its member limit.');
    }
-   const result=await client.query('INSERT INTO members(email,display_name,password_hash,tribe_id,role) VALUES($1,$2,$3,$4,$5) RETURNING id,email,display_name,tribe_id,role',[email,name,hashed,tribe.id,creating?'owner':'member']);
-   if(creating)await client.query('UPDATE tribes SET owner_member_id=$1 WHERE id=$2',[result.rows[0].id,tribe.id]);
+   const result=await client.query('INSERT INTO members(email,display_name,password_hash,tribe_id,role) VALUES($1,$2,$3,$4,$5) RETURNING id,email,display_name,tribe_id,role',[email,name,hashed,tribe.id,(creating||!tribe.owner_member_id)?'owner':'member']);
+   if(creating||!tribe.owner_member_id)await client.query('UPDATE tribes SET owner_member_id=$1 WHERE id=$2',[result.rows[0].id,tribe.id]);
    const response=await createAuthSession({...result.rows[0],tribe_name:tribe.name},input.rememberMe,client);
    await client.query('COMMIT');
    return json(res,201,response);
@@ -225,6 +225,7 @@ async function initialize(){
    legacyId=result.rows[0].id;
   }
   await client.query('UPDATE members SET tribe_id=$1 WHERE tribe_id IS NULL',[legacyId]);
+  await client.query('UPDATE tribes SET member_limit=LEAST(member_limit,$1)',[MAX_MEMBERS]);
   await client.query(`UPDATE tribes t SET owner_member_id=(SELECT m.id FROM members m WHERE m.tribe_id=t.id ORDER BY m.created_at ASC,m.id ASC LIMIT 1)
     WHERE t.owner_member_id IS NULL AND EXISTS(SELECT 1 FROM members m WHERE m.tribe_id=t.id)`);
   await client.query(`UPDATE members m SET role='owner' FROM tribes t WHERE t.id=m.tribe_id AND t.owner_member_id=m.id AND m.role<>'owner'`);
