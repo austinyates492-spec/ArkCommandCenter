@@ -57,7 +57,7 @@ docker compose ps
 docker compose logs --tail=100 api web cloudflared
 ```
 
-The first build compiles the website with `https://api.arktribehq.com` as its API address. The API creates and upgrades its database tables automatically. Existing database records are not intentionally deleted by this migration.
+The first build compiles the website with `https://api.arktribehq.com` as its API address. The API creates and upgrades its database tables automatically. A new Docker volume starts with an empty database; this deployment does not copy data from the old Railway database. The old Railway database is left untouched. If you want existing accounts or tribe records transferred, export and restore that database before creating the new owner account. If you want a clean account start, just use the new empty database.
 
 ## 5. Verify
 
@@ -81,7 +81,7 @@ chmod +x scripts/backup-postgres.sh
 
 Copy the resulting `backups/` directory to another device or storage provider. A Docker volume alone is not a backup.
 
-## Windows app auto-updates
+## 7. Windows app auto-updates
 
 The native Windows updater is now pointed at `https://api.arktribehq.com`. To keep updating already-installed Windows apps, restore the **same existing** Tauri signing private key into the API container's `TAURI_SIGNING_PRIVATE_KEY` environment variable. The public key is already pinned in the app. Do not generate a replacement key unless you intend to migrate every installed Windows client to a newly signed installer. If the old private key is unavailable, the website and API can still run, but signed in-app Windows updates will not publish until the original key is restored.
 
