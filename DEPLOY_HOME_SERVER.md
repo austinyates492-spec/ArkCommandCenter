@@ -34,7 +34,20 @@ Add these public hostnames to that tunnel:
 
 The tunnel container is on the same private Docker network as the website and API. Do not add a public hostname for PostgreSQL.
 
-## 3. Start the stack
+## 3. Deploy through Portainer (or the terminal)
+
+For Portainer, create a new stack using **Add stack → Git Repository**:
+
+- Repository: `https://github.com/austinyates492-spec/ArkCommandCenter`
+- Reference: `main` after the migration PR is merged
+- Compose path: `compose.yaml`
+- Enable Git-based updates if you want Portainer to pull later commits.
+
+In the stack's Environment variables section, add the same values listed in `.env.example`: database name/user/password, JWT secret, member limit, website/API origins, and Cloudflare tunnel token. Keep these values private. Portainer Git stacks do not need the local `.env` file committed to GitHub.
+
+You can also deploy from a terminal as described below.
+
+## 4. Start the stack
 
 From the repository root:
 
@@ -46,7 +59,7 @@ docker compose logs --tail=100 api web cloudflared
 
 The first build compiles the website with `https://api.arktribehq.com` as its API address. The API creates and upgrades its database tables automatically. Existing database records are not intentionally deleted by this migration.
 
-## 4. Verify
+## 5. Verify
 
 ```bash
 curl -fsS https://arktribehq.com/ >/dev/null && echo "Website OK"
@@ -57,7 +70,7 @@ Expected API response includes `"ok":true`.
 
 Create your first account using **Create a tribe**. That account becomes the owner. Share the generated invite code with the other people joining. The owner can copy or regenerate the code and remove members from the Account page. Each tribe is limited to six members by default.
 
-## 5. Backups
+## 6. Backups
 
 The database lives in the persistent Docker volume `arktribehq-db`. Also make regular off-server backups:
 
@@ -68,7 +81,7 @@ chmod +x scripts/backup-postgres.sh
 
 Copy the resulting `backups/` directory to another device or storage provider. A Docker volume alone is not a backup.
 
-## 6. Updates
+## 7. Updates
 
 When you are ready to update from GitHub:
 
