@@ -4,14 +4,16 @@ Private multi-tribe account and sync service for ARK Tribe HQ. Each tribe has on
 
 ## Configuration
 
-- `DATABASE_URL`: Railway Postgres private connection string.
+- `DATABASE_URL`: private PostgreSQL connection string (the Docker Compose stack uses the internal `db` service).
 - `JWT_SECRET`: long random secret (at least 32 characters) used for 12-hour access tokens.
 - `INVITE_CODE`: optional legacy migration code. New tribes receive their own cryptographically random invite code.
 - `MAX_MEMBERS`: 6 by default (configurable from 1 to 6). Registration is transactionally capped.
-- `PORT`: injected by Railway (defaults to 3000 for local testing).
+- `PORT`: defaults to 3000; Docker Compose supplies it automatically.
+- `WEB_ORIGIN`: public website origin allowed by API CORS.
+- `UPDATE_PUBLIC_ORIGIN`: public API origin used for signed Windows updates.
 - Account reset environment flags are intentionally not executed by normal startup. Existing accounts and tribe data are preserved during migration.
 
-The public API uses HTTPS on Railway; PostgreSQL remains private. Do not place any of the first three variables in GitHub or the desktop app.
+The recommended home-server deployment uses Docker Compose and Cloudflare Tunnel. The tunnel publishes the website and API over HTTPS; PostgreSQL remains on a private Docker network with no published port. Keep `DATABASE_URL`, `JWT_SECRET`, and the database password out of GitHub and desktop builds. See the repository-root `DEPLOY_HOME_SERVER.md` for the complete deployment procedure.
 
 ## Routes
 
