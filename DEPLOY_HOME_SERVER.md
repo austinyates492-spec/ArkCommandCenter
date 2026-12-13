@@ -81,7 +81,11 @@ chmod +x scripts/backup-postgres.sh
 
 Copy the resulting `backups/` directory to another device or storage provider. A Docker volume alone is not a backup.
 
-## 7. Updates
+## Windows app auto-updates
+
+The native Windows updater is now pointed at `https://api.arktribehq.com`. To keep updating already-installed Windows apps, restore the **same existing** Tauri signing private key into the API container's `TAURI_SIGNING_PRIVATE_KEY` environment variable. The public key is already pinned in the app. Do not generate a replacement key unless you intend to migrate every installed Windows client to a newly signed installer. If the old private key is unavailable, the website and API can still run, but signed in-app Windows updates will not publish until the original key is restored.
+
+## 8. Updates
 
 When you are ready to update from GitHub:
 
