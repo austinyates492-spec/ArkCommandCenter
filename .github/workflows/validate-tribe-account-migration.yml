@@ -1,5 +1,15 @@
 name: Validate Tribe Account Migration
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'ark-command-center-api/**'
+      - 'ark-command-center-desktop/src/CloudAccount.jsx'
+      - 'ark-command-center-desktop/src/cloud.css'
+      - 'ark-command-center-desktop/web-server.js'
+      - 'ark-command-center-desktop/Dockerfile'
+      - 'compose.yaml'
+      - '.github/workflows/validate-tribe-account-migration.yml'
   pull_request:
     branches: [main]
     paths:
