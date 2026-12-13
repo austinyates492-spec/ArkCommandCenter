@@ -1,0 +1,88 @@
+# ARK Tribe HQ — Ubuntu home-server deployment
+
+This stack runs the website, API, and PostgreSQL on the Ubuntu server. Cloudflare Tunnel publishes HTTPS without opening router ports. PostgreSQL is never exposed to the internet.
+
+## 1. Prepare the Ubuntu server
+
+Install Docker Engine and the Docker Compose plugin if they are not already installed. Clone this repository, then from its root:
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Generate the two secrets on the Ubuntu server and paste them into `.env`:
+
+```bash
+openssl rand -hex 24
+openssl rand -hex 32
+```
+
+Use the first output for `POSTGRES_PASSWORD` and the second for `JWT_SECRET`. Keep `.env` private; never commit it to GitHub or send it in chat.
+
+## 2. Create the Cloudflare Tunnel
+
+In Cloudflare Zero Trust, create a remotely managed tunnel and copy its token into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`.
+
+Add these public hostnames to that tunnel:
+
+| Hostname | Service |
+| --- | --- |
+| `arktribehq.com` | `http://web:3000` |
+| `www.arktribehq.com` | `http://web:3000` |
+| `api.arktribehq.com` | `http://api:3000` |
+
+The tunnel container is on the same private Docker network as the website and API. Do not add a public hostname for PostgreSQL.
+
+## 3. Start the stack
+
+From the repository root:
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 api web cloudflared
+```
+
+The first build compiles the website with `https://api.arktribehq.com` as its API address. The API creates and upgrades its database tables automatically. Existing database records are not intentionally deleted by this migration.
+
+## 4. Verify
+
+```bash
+curl -fsS https://arktribehq.com/ >/dev/null && echo "Website OK"
+curl -fsS https://api.arktribehq.com/api/v1/health
+```
+
+Expected API response includes `"ok":true`.
+
+Create your first account using **Create a tribe**. That account becomes the owner. Share the generated invite code with the other people joining. The owner can copy or regenerate the code and remove members from the Account page. Each tribe is limited to six members by default.
+
+## 5. Backups
+
+The database lives in the persistent Docker volume `arktribehq-db`. Also make regular off-server backups:
+
+```bash
+chmod +x scripts/backup-postgres.sh
+./scripts/backup-postgres.sh
+```
+
+Copy the resulting `backups/` directory to another device or storage provider. A Docker volume alone is not a backup.
+
+## 6. Updates
+
+When you are ready to update from GitHub:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Keep the old public deployment available until the home-server version has been verified. Do not delete the old database or Railway services until you have confirmed that all account data and shared tribe data are present on the Ubuntu server.
+
+## Notes
+
+- No router port-forwarding is required.
+- The only public entry point is Cloudflare Tunnel over outbound connections.
+- PostgreSQL is internal-only.
+- `POSTGRES_PASSWORD`, `JWT_SECRET`, and the Cloudflare tunnel token belong only in the server's private `.env`.
+- If your domain is not managed by the same Cloudflare account as the tunnel, move its DNS to Cloudflare or configure the hostname routing with your existing DNS provider.
