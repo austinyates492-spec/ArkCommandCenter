@@ -38,3 +38,11 @@ jobs:
           cache-dependency-path: ark-command-center-desktop/package-lock.json
       - run: npm ci
       - run: npm run build
+  compose-config:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
