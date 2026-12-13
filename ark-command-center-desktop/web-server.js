@@ -5,7 +5,7 @@ import {join,resolve,sep,extname} from 'node:path';
 
 const root=resolve('dist');
 const port=Number(process.env.PORT||3000);
-const defaultApiOrigin='https://ark-command-center-api-production.up.railway.app';
+const defaultApiOrigin='https://api.arktribehq.com';
 const apiOrigin=(()=>{try{return new URL(process.env.API_ORIGIN||defaultApiOrigin).origin;}catch{return defaultApiOrigin;}})();
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
  '.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json',
