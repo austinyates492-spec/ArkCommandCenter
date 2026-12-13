@@ -169,7 +169,7 @@ export async function handleTribe(req,res,options){
   if(!rows.length)throw Object.assign(new Error('Tribe ownership could not be verified.'),{status:403});
   json(res,200,{inviteCode:rows[0].invite_code});return true;
  }
- const memberMatch=/^\\/api\\/v1\\/tribe\\/members\\/([a-f0-9-]{36})$/i.exec(path);
+ const memberMatch=/^\/api\/v1\/tribe\/members\/([a-f0-9-]{36})$/i.exec(path);
  if(method==='DELETE'&&memberMatch){
   if(user.role!=='owner')throw Object.assign(new Error('Only the tribe owner can remove members.'),{status:403});
   const memberId=memberMatch[1];if(!UUID.test(memberId))bad('Invalid member ID.');
