@@ -1,22 +1,27 @@
-# ARK Command Center Tribe API
+# ARK Tribe HQ API
 
-Private six-member account and sync service for the ARK Command Center Windows app.
+Private multi-tribe account and sync service for ARK Tribe HQ. Each tribe has one owner and up to six members by default.
 
 ## Configuration
 
 - `DATABASE_URL`: Railway Postgres private connection string.
 - `JWT_SECRET`: long random secret (at least 32 characters) used for 12-hour access tokens.
-- `INVITE_CODE`: private tribe registration code (at least 12 characters).
-- `MAX_MEMBERS`: 6 by default. Registration is transactionally capped.
+- `INVITE_CODE`: optional legacy migration code. New tribes receive their own cryptographically random invite code.
+- `MAX_MEMBERS`: 6 by default (configurable from 1 to 6). Registration is transactionally capped.
 - `PORT`: injected by Railway (defaults to 3000 for local testing).
-- `RESET_ACCOUNT_EPOCH`: normally unset. Only when deliberately set to a unique lowercase marker, archives existing member profile data (without password hashes) and deletes every member and their remembered sessions exactly once. Shared tribe records survive. Clear this flag after verifying the reset.
+- Account reset environment flags are intentionally not executed by normal startup. Existing accounts and tribe data are preserved during migration.
 
 The public API uses HTTPS on Railway; PostgreSQL remains private. Do not place any of the first three variables in GitHub or the desktop app.
 
 ## Routes
 
 - `GET /api/v1/health`
-- `POST /api/v1/auth/register` `{email,displayName,password,inviteCode,rememberMe}`
+- `POST /api/v1/auth/register` `{email,displayName,password,inviteCode,rememberMe}` (join an existing tribe)
+- `POST /api/v1/auth/create-tribe` `{email,displayName,password,tribeName,rememberMe}` (create a tribe; creator becomes owner)
+- `GET /api/v1/tribe/info` (tribe membership and owner-only invite code)
+- `GET /api/v1/tribe/members` (owner-only member roster)
+- `POST /api/v1/tribe/invite` (owner-only invite-code rotation)
+- `DELETE /api/v1/tribe/members/:id` (owner-only member removal)
 - `POST /api/v1/auth/login` `{email,password,rememberMe}`
 - `POST /api/v1/auth/refresh` `{refreshToken}` (rotates a remembered session and returns new access and refresh tokens)
 - `POST /api/v1/auth/logout` `{refreshToken}` (revokes the remembered session)
