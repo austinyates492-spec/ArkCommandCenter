@@ -12,7 +12,7 @@ test('resource atlas uses authenticated tribe pin endpoints and polls shared pin
 });
 test('resource atlas distinguishes shared pins and local pins and exposes authorization metadata',()=>{
  assert.ok(page.includes("p.shared?'TRIBE"));
- assert.ok(page.includes('p.canEdit'));
+ assert.ok(page.includes('selectedPin.shared&&selectedPin.canEdit'));
  assert.ok(page.includes('Share this pin with the entire tribe'));
  assert.ok(page.includes('Natural-spawn coverage is incomplete'));
  assert.ok(api.includes('created_by===user.id||user.role===\'owner\''));
