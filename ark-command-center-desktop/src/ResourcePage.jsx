@@ -26,6 +26,7 @@ function readLocal(key,fallback){try{const value=JSON.parse(localStorage.getItem
 function saveLocal(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{return false}}
 function localPins(){const a=readLocal(STORE,[]);return Array.isArray(a)?a.filter(p=>p&&typeof p.id==='string'&&typeof p.map==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=0&&p.lat<=100&&p.lon>=0&&p.lon<=100).slice(0,300):[];}
 function localRoutes(){const o=readLocal(ROUTE_STORE,{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}
+const astraeosLegacyPinResourceAliases={'Rare Flowers':'Rare Flower','Rare Mushrooms':'Rare Mushroom','Black Pearls':'Black Pearl','Blue Gems':'Blue Gem','Green Gems':'Green Gem'};
 const farmingCoverage={'The Island':islandWikiAvailableResources,'Scorched Earth':scorchedWikiAvailableResources,'The Center':centerWikiAvailableResources,'Aberration':aberrationWikiAvailableResources,'Extinction':extinctionAtlasAvailableResources,'Ragnarok':ragnarokWikiAvailableResources,'Valguero':valgueroWikiAvailableResources,'Astraeos':astraeosAtlasAvailableResources,'Lost Colony':lostColonyAtlasAvailableResources,'Genesis: Part 1':genesisPart1WikiAvailableResources};
 export default function ResourcePage({initialTarget,onCreature}={}){
  const [map,setMap]=useState(maps.includes(initialTarget?.map)?initialTarget.map:'The Island');
@@ -59,7 +60,7 @@ export default function ResourcePage({initialTarget,onCreature}={}){
  const activeRouteTypes=useMemo(()=>routeTypes.filter(r=>routeResources.includes(r)),[routeTypes,routeResources]);
  const mapEnabled=tab==='routes'?activeRouteTypes:enabled;
  const personalOnMap=pins.filter(p=>p.map===map);
- const shownPersonal=personalOnMap.filter(p=>(p.resource===CUSTOM_PIN_RESOURCE||mapEnabled.includes(p.resource))&&(p.resource.toLowerCase().includes(search.toLowerCase())||String(p.title||'').toLowerCase().includes(search.toLowerCase())));
+ const shownPersonal=personalOnMap.filter(p=>(p.resource===CUSTOM_PIN_RESOURCE||mapEnabled.includes(p.resource)||(map==='Astraeos'&&mapEnabled.includes(astraeosLegacyPinResourceAliases[p.resource])))&&(p.resource.toLowerCase().includes(search.toLowerCase())||String(p.title||'').toLowerCase().includes(search.toLowerCase())));
  const selectedPin=personalOnMap.find(p=>p.id===selection);
  const routeIds=Array.isArray(routes[map])?routes[map]:[];
  const stops=routeIds.map(id=>personalOnMap.find(p=>p.id===id)).filter(Boolean);
@@ -117,7 +118,7 @@ export default function ResourcePage({initialTarget,onCreature}={}){
   if(selection===pin.id)setSelection(null);
  };
  const addStop=()=>{if(!selectedPin||routeIds.includes(selectedPin.id)||stops.length>=40)return;setRouteIds([...routeIds,selectedPin.id]);setSavedMessage('Pin added to this map’s route.');};
- const colors={...Object.fromEntries(resources.map(r=>[r.id,r.color])),[CUSTOM_PIN_RESOURCE]:'#ffad5a'};
+ const colors={...Object.fromEntries(resources.map(r=>[r.id,r.color])),...(map==='Astraeos'?{'Rare Flowers':'#f09ac1','Rare Mushrooms':'#eeb86d','Black Pearls':'#33384a','Blue Gems':'#579bff','Green Gems':'#66dfac'}:{}),[CUSTOM_PIN_RESOURCE]:'#ffad5a'};
  const sourcedCount=nativeAtlas?wikiPoints.filter(p=>enabled.includes(p.resource)).length:0;
  return <div className="resource-atlas-native atlas-v3">
   <div className="atlas-v3-top">
