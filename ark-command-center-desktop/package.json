@@ -9,7 +9,8 @@
     "start": "node web-server.js",
     "desktop": "tauri dev",
     "installer": "tauri build",
-    "test": "node --test src/*.test.js"
+    "test": "node --test src/*.test.js",
+    "audit:resources": "node src/audit-resource-spawn-coverage.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
