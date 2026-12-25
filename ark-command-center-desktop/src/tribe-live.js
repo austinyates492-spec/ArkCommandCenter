@@ -10,6 +10,7 @@ export function useTribeLive(token,setServers){
  const [timerDataToken,setTimerDataToken]=useState(null),[craftDataToken,setCraftDataToken]=useState(null);
  const [clockOffsetMs,setClockOffsetMs]=useState(0);
  const [status,setStatus]=useState('signed-out');
+ const [resourcePinsRevision,setResourcePinsRevision]=useState(0);
  const [error,setError]=useState('');
  const tokenRef=useRef(token);
  tokenRef.current=token;
@@ -80,7 +81,7 @@ export function useTribeLive(token,setServers){
   }catch(e){setError(e.message);throw e;}
  },[token,refresh]);
 
- return {timers,timerSounds,timerSoundsReady,crafting,searchTimersReady:!!token&&timerDataToken===token,searchCraftingReady:!!token&&craftDataToken===token,clockOffsetMs,status,error,refresh,
+ return {timers,timerSounds,timerSoundsReady,crafting,resourcePinsRevision,searchTimersReady:!!token&&timerDataToken===token,searchCraftingReady:!!token&&craftDataToken===token,clockOffsetMs,status,error,refresh,
   addTimer:(name,minutes,type='Custom',soundEnabledForCreator=true)=>perform('/tribe/timers','POST',{name,minutes,type,soundEnabledForCreator},'all'),
   setTimerSound:(id,enabled)=>perform(`/tribe/timers/${encodeURIComponent(id)}/sound`,'PUT',{enabled},'timer-sounds'),
   adjustTimer:(id,remainingMinutes,expectedEnd)=>perform(`/tribe/timers/${encodeURIComponent(id)}`,'PUT',{remainingMinutes,expectedEnd},'timers'),
