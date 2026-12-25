@@ -61,7 +61,7 @@ export function useTribeLive(token,setServers){
        if(event!=='tribe')continue;
        const raw=lines.find(x=>x.startsWith('data: '))?.slice(6);
        if(!raw)continue;
-       try{const topic=JSON.parse(raw).topic;if(['timers','timer-sounds','crafting','servers'].includes(topic))void refresh(topic);}catch{/* Ignore invalid event. */}
+       try{const topic=JSON.parse(raw).topic;if(topic==='resource-pins'){setResourcePinsRevision(v=>v+1);continue;}if(['timers','timer-sounds','crafting','servers'].includes(topic))void refresh(topic);}catch{/* Ignore invalid event. */}
       }
      }
     }catch(e){if(!controller.signal.aborted&&!closed){setStatus('polling');setError('Live connection interrupted; refreshing every 12 seconds.');}}
