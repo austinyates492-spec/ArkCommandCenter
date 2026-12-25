@@ -36,7 +36,7 @@ test('shared pin creation validates and stores coordinates within the tribe',asy
  assert.deepEqual(h.queries[0].params.slice(0,2),[h.replies[0].value.id,TRIBE]);
  assert.equal(h.queries[0].params[5],25.6);
  assert.equal(h.queries[0].params[6],40.2);
- assert.deepEqual(h.queries[1].params,[TRIBE,'resource-pins']);
+ assert.deepEqual(h.queries[1].params,['tribe_updates',JSON.stringify({tribeId:TRIBE,topic:'resource-pins'})]);
 });
 
 test('shared pin creation rejects out-of-range coordinates',async()=>{
@@ -52,7 +52,7 @@ test('only pin creator or tribe owner may edit or delete shared pins',async()=>{
  await handleTribe({url:'/api/v1/tribe/resource-pins/'+PIN,method:'DELETE'}, {},owner.options);
  assert.equal(owner.replies[0].status,200);
  assert.deepEqual(owner.queries[1].params,[PIN,TRIBE]);
- assert.deepEqual(owner.queries[2].params,[TRIBE,'resource-pins']);
+ assert.deepEqual(owner.queries[2].params,['tribe_updates',JSON.stringify({tribeId:TRIBE,topic:'resource-pins'})]);
 });
 
 test('resource pin live events are accepted but remain tribe-scoped',()=>{
