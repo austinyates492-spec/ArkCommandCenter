@@ -1,6 +1,7 @@
-import React,{useMemo,useState} from 'react';
+import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {Map,MapPin,Layers,Route,Plus,Trash2,CheckCheck,X,ExternalLink,Info,Search,Navigation,Compass,ShieldCheck} from 'lucide-react';
 import {maps,resourceMapUrl,wikiResourceMapUrl} from './data';
+import {request} from './cloud-sync';
 import {resourcesForMap,mapsWithOilVeins,checkAtlasPin,CUSTOM_PIN_RESOURCE,atlasSourceLinks} from './atlas-resource-model.js';
 import FarmingRecommendations from './FarmingRecommendations.jsx';
 import {farmingMapOptions} from './farming-recommendations.js';
@@ -27,11 +28,15 @@ function saveLocal(key,data){try{localStorage.setItem(key,JSON.stringify(data));
 function localPins(){const a=readLocal(STORE,[]);return Array.isArray(a)?a.filter(p=>p&&typeof p.id==='string'&&typeof p.map==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=0&&p.lat<=100&&p.lon>=0&&p.lon<=100).slice(0,300):[];}
 function localRoutes(){const o=readLocal(ROUTE_STORE,{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}
 const farmingCoverage={'The Island':islandWikiAvailableResources,'Scorched Earth':scorchedWikiAvailableResources,'The Center':centerWikiAvailableResources,'Aberration':aberrationWikiAvailableResources,'Extinction':extinctionAtlasAvailableResources,'Ragnarok':ragnarokWikiAvailableResources,'Valguero':valgueroWikiAvailableResources,'Astraeos':astraeosAtlasAvailableResources,'Lost Colony':lostColonyAtlasAvailableResources,'Genesis: Part 1':genesisPart1WikiAvailableResources};
-export default function ResourcePage({initialTarget,onCreature}={}){
+export default function ResourcePage({initialTarget,onCreature,token,user,onOpenAccount}={}){
  const [map,setMap]=useState(maps.includes(initialTarget?.map)?initialTarget.map:'The Island');
  const [farmResource,setFarmResource]=useState(initialTarget?.resource&&initialTarget.resource!==CUSTOM_PIN_RESOURCE?initialTarget.resource:'Metal');
  const [tab,setTab]=useState(initialTarget?.pinId?'pins':'resources');
  const [pins,setPins]=useState(localPins);
+ const [sharedPins,setSharedPins]=useState([]);
+ const [shareWithTribe,setShareWithTribe]=useState(true);
+ const [editingPinId,setEditingPinId]=useState(null);
+ const [sharedStatus,setSharedStatus]=useState('');
  const [routes,setRoutes]=useState(localRoutes);
  const [areaDrawing,setAreaDrawing]=useState(false);
  const [areaPolygon,setAreaPolygon]=useState([]);
@@ -58,7 +63,7 @@ export default function ResourcePage({initialTarget,onCreature}={}){
  const routeResources=useMemo(()=>{const available=new Set(wikiPoints.map(p=>p.resource));return sourcedResources.filter(r=>available.has(r));},[wikiPoints,sourcedResources]);
  const activeRouteTypes=useMemo(()=>routeTypes.filter(r=>routeResources.includes(r)),[routeTypes,routeResources]);
  const mapEnabled=tab==='routes'?activeRouteTypes:enabled;
- const personalOnMap=pins.filter(p=>p.map===map);
+ const personalOnMap=[...pins.filter(p=>p.map===map),...sharedPins.filter(p=>p.map===map).map(p=>({...p,shared:true}))];
  const shownPersonal=personalOnMap.filter(p=>(p.resource===CUSTOM_PIN_RESOURCE||mapEnabled.includes(p.resource))&&(p.resource.toLowerCase().includes(search.toLowerCase())||String(p.title||'').toLowerCase().includes(search.toLowerCase())));
  const selectedPin=personalOnMap.find(p=>p.id===selection);
  const routeIds=Array.isArray(routes[map])?routes[map]:[];
@@ -93,6 +98,8 @@ export default function ResourcePage({initialTarget,onCreature}={}){
  const deleteGeneratedPlan=id=>{const next=savedPlans.filter(p=>p.id!==id);setSavedPlans(next);saveLocal(PLAN_STORE,next);};
  const updateFilters=next=>setFiltersByMap(current=>({...current,[map]:next}));
  const persistPins=next=>{setPins(next);if(!saveLocal(STORE,next))setError('Browser storage is blocked: these pins may not survive a reload.');};
+ const refreshSharedPins=useCallback(async()=>{if(!token){setSharedPins([]);setSharedStatus('Sign in to sync tribe pins.');return;}try{const data=await request('/tribe/resource-pins?map='+encodeURIComponent(map),token);setSharedPins(data.pins||[]);setSharedStatus('Tribe pins synchronized');}catch(e){setSharedStatus('Tribe pin sync unavailable: '+e.message);}},[token,map]);
+ useEffect(()=>{void refreshSharedPins();if(!token)return;const timer=setInterval(()=>void refreshSharedPins(),10000);return()=>clearInterval(timer);},[refreshSharedPins,token]);
  const persistRoutes=next=>{setRoutes(next);if(!saveLocal(ROUTE_STORE,next))setError('Browser storage is blocked: this route may not survive a reload.');};
  const setRouteIds=next=>persistRoutes({...routes,[map]:next});
  const changeMap=next=>{setAreaDrawing(false);setAreaPolygon([]);setGenerated(null);setRouteStart('center');setRouteTypes(['Metal','Rich Metal','Crystal','Obsidian']);setMap(next);setSelection(null);setError('');setSavedMessage('');setSearch('');setForm({resource:'Metal',title:'',lat:'',lon:'',note:''});};
@@ -100,19 +107,19 @@ export default function ResourcePage({initialTarget,onCreature}={}){
  const focusFarmResource=value=>{setFarmResource(value);const layers=farmingMapOptions(value,farmingCoverage).find(x=>x.map===map)?.layers||[];if(layers.length)focusFarmMap(map,layers);};
  const planFarmRoute=layers=>{setRouteTypes(layers);setAreaPolygon([]);setGenerated(null);setTab('routes');setAreaDrawing(true);};
  const saveAtMapPoint=point=>{setForm({resource:CUSTOM_PIN_RESOURCE,title:'',lat:point.lat.toFixed(1),lon:point.lon.toFixed(1),note:''});setTab('pins');setError('');setSavedMessage('Coordinates selected from map. Name this custom pin, then save it.');};
- const addPin=event=>{
+ const addPin=async event=>{
   event.preventDefault();setError('');setSavedMessage('');
   try{
    const validated=checkAtlasPin(form,map);
-   if(pins.length>=300)throw Error('Local marker limit reached (300).');
-   const pin={id:'pin-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),map,...validated,source:'Your GPS entry'};
-   persistPins([...pins,pin]);setSelection(pin.id);setSavedMessage('Personal GPS pin saved in this browser.');
-   setForm({...form,title:'',lat:'',lon:'',note:''});
+   if(shareWithTribe&&token){const result=await request('/tribe/resource-pins',token,'POST',{map,...validated});await refreshSharedPins();setSelection(result.id);setSavedMessage('Pin shared with your tribe. Every member will see it on this map.');}
+   else{if(pins.length>=300)throw Error('Local marker limit reached (300).');const pin={id:'pin-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),map,...validated,source:'Your GPS entry'};persistPins([...pins,pin]);setSelection(pin.id);setSavedMessage('Personal GPS pin saved in this browser.');}
+   setForm({...form,title:'',lat:'',lon:'',note:''});setEditingPinId(null);
   }catch(e){setError(e.message);}
  };
- const deletePin=pin=>{
-  if(!window.confirm('Delete this personal GPS pin?'))return;
-  persistPins(pins.filter(p=>p.id!==pin.id));
+ const deletePin=async pin=>{
+  if(!window.confirm(pin.shared?'Delete this shared tribe pin for everyone?':'Delete this personal GPS pin?'))return;
+  if(pin.shared){try{await request('/tribe/resource-pins/'+encodeURIComponent(pin.id),token,'DELETE');await refreshSharedPins();}catch(e){setError(e.message);return;}}
+  else persistPins(pins.filter(p=>p.id!==pin.id));
   persistRoutes({...routes,[map]:routeIds.filter(id=>id!==pin.id)});
   if(selection===pin.id)setSelection(null);
  };
@@ -156,8 +163,8 @@ export default function ResourcePage({initialTarget,onCreature}={}){
      <details className="hq-inline-help"><summary>Resource data limitations</summary><p className="atlas-v3-hint"><Info size={14}/> {nativeAtlas?map==='Genesis: Part 1'?'Genesis resource filters display shared-wiki reference markers for Ambergris, Element Shards, Gas Veins, Oil Veins, gems and more. This dataset is not a verified ASA-only node survey, and Ocean coverage may be incomplete.':map==='Lost Colony'?'Resource markers come from the Wiki Lost Colony ASA map; Resource Outposts use a separate ASA explorer layer. Markers indicate published sites and do not guarantee in-game availability.':map==='Astraeos'?'Pumpable Oil, Gas and Water Vein pins come from the ASA wiki explorer map. Material markers are a limited number of published approximate farming hotspot centres, not a complete resource-node dataset. Other categories are for personal pins only.':map==='Valguero'?'Select Oil Vein / Oil Well for pumpable oil deposits, Oil for gatherable rocks, and Gas Vein for gas extraction sites. All source locations are community references pending individual ASA verification.':map==='Ragnarok'?'Select Oil Vein / Oil Well for pumpable locations, Oil for gatherable nodes, or Water Vein for water pumps. Wiki source coordinates are community references not independently ASA-verified.':map==='Extinction'?'These filters show community resource references on genuine Extinction ASA terrain; OSD and Element Vein filters show separately sourced candidate event waypoints (37 OSD, 26 Element Vein entries, some overlapping), not guaranteed active events.':map==='Aberration'?'These filters show community mapped Aberration resources; exact ASA positions are not independently verified, and Zone Focus only dims map layers.':map==='The Center'?'These filters display historical Center community resource locations on ASA terrain; exact ASA node accuracy is unverified. Cave markers are distinct from surface markers.':'These filters change published Wiki ASA resource markers and your saved resource pins. Only categories with sourced points show public markers; other filters are for personal scouting notes.':'These filters control your personal pin list. Published resource nodes remain controlled by the source map’s own Resources layers.'}</p></details>
      {mapsWithOilVeins.includes(map)&&<div className="atlas-v3-oil-note"><strong>Oil Vein / Oil Well</strong><span>{map==='Scorched Earth'?'Oil pump sites are sourced from the ASA wiki Oil Vein layer and displayed on the native map.':map==='Ragnarok'?'47 published oil-vein locations are imported from the community Ragnarok map as reference coordinates, not individually ASA-confirmed.':map==='Valguero'?'44 published oil-vein sites are imported from the shared community Valguero resource map; pump availability and ASA accuracy should be verified in-game.':map==='Astraeos'?'58 in-bounds Oil Vein locations are imported from the official wiki ASA explorer map (source revision 601078); the wider map extends beyond GPS 100 and some sites cannot be shown in this viewport.':map==='Genesis: Part 1'?'28 Oil Vein references come from the shared Genesis: Part 1 community wiki data map; they are not independently ASA-verified.':'Oil Pumps are built on oil veins. See the community provider for locations; we have not imported unverified coordinates.'}</span><a href={atlasSourceLinks.oilVein} target="_blank" rel="noopener noreferrer">Oil Vein reference <ExternalLink size={12}/></a></div>}
      {nativeAtlas&&<p className="atlas-v3-hint"><Info size={14}/> {sourcedCount.toLocaleString()} {map==='The Center'||map==='Aberration'||map==='Extinction'||map==='Ragnarok'||map==='Valguero'||map==='Astraeos'||map==='Genesis: Part 1'?'community reference':'sourced ASA wiki'} resource sites match your filters (grouped at low zoom), plus {shownPersonal.length} personal pin(s). Custom pins always appear.</p>}
-     <div className="atlas-v3-personal-heading"><h3>My visible GPS pins</h3><small>{shownPersonal.length}</small></div>
-     {shownPersonal.length?<div className="atlas-v3-pinlist">{shownPersonal.map(p=><button key={p.id} type="button" className={selection===p.id?'active':''} onClick={()=>setSelection(p.id)}><span style={{background:colors[p.resource]}} className="atlas-v3-type-dot"/><span>{p.title||p.resource}<small>{p.lat.toFixed(1)} LAT · {p.lon.toFixed(1)} LON</small></span></button>)}</div>:<p className="atlas-v3-empty">No matching personal pins.</p>}
+     <div className="atlas-v3-personal-heading"><h3>Visible GPS pins</h3><small>{shownPersonal.length}</small></div>
+     {shownPersonal.length?<div className="atlas-v3-pinlist">{shownPersonal.map(p=><button key={p.id} type="button" className={selection===p.id?'active':''} onClick={()=>setSelection(p.id)}><span style={{background:colors[p.resource]}} className="atlas-v3-type-dot"/><span>{p.title||p.resource}<small>{p.shared?'TRIBE · '+(p.creatorName||'Member'):'PERSONAL'} · {p.lat.toFixed(1)} LAT · {p.lon.toFixed(1)} LON</small></span></button>)}</div>:<p className="atlas-v3-empty">No matching pins.</p>}
     </section>}
     {tab==='routes'&&nativeAtlas&&<section className="panel atlas-v3-panel atlas-v3-planner">
      <div className="atlas-native-head"><h2><Route size={17}/> Area Farming Planner</h2><span className="atlas-native-chip">GPS ROUTING</span></div>
@@ -194,26 +201,28 @@ export default function ResourcePage({initialTarget,onCreature}={}){
      <button type="button" className="ghost atlas-v3-full" disabled={!stops.length} onClick={()=>setRouteIds([])}><Trash2 size={15}/> Clear Route</button>
     </section>}
     {tab==='pins'&&<section className="panel atlas-v3-panel">
-     <div className="atlas-native-head"><h2><MapPin size={17}/> My Pins</h2><span className="atlas-native-chip">BROWSER-LOCAL</span></div>
-     <details className="hq-inline-help"><summary>Adding a pin</summary><p>Enter GPS coordinates or select a location on the map. Pins are saved only in this browser.</p></details>
+     <div className="atlas-native-head"><h2><MapPin size={17}/> Map Pins</h2><span className="atlas-native-chip">{token?"TRIBE SYNC":"PERSONAL"}</span></div>
+     <details className="hq-inline-help"><summary>Adding a pin</summary><p>Enter GPS coordinates or select a location on the map. Tribe pins synchronize across members; personal pins stay in this browser.</p></details>
+     <p className="atlas-v3-hint">{sharedStatus}</p>
      <form className="atlas-v3-form" onSubmit={addPin}>
       <label className="field"><span>RESOURCE</span><select value={form.resource} onChange={e=>setForm(f=>({...f,resource:e.target.value}))}><option value={CUSTOM_PIN_RESOURCE}>Custom Pin</option>{resources.map(r=><option key={r.id}>{r.id}</option>)}</select></label>
       <label className="field"><span>{form.resource===CUSTOM_PIN_RESOURCE?'PIN NAME (REQUIRED)':'PIN LABEL (OPTIONAL)'}</span><input type="text" maxLength="60" required={form.resource===CUSTOM_PIN_RESOURCE} value={form.title||''} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="E.g. Hidden base entrance"/></label>
       <div className="atlas-v3-coords"><label className="field"><span>LATITUDE</span><input type="number" required min="0" max="100" step=".1" placeholder="0–100" value={form.lat} onChange={e=>setForm(f=>({...f,lat:e.target.value}))}/></label><label className="field"><span>LONGITUDE</span><input type="number" required min="0" max="100" step=".1" placeholder="0–100" value={form.lon} onChange={e=>setForm(f=>({...f,lon:e.target.value}))}/></label></div>
       <label className="field"><span>SCOUTING NOTE (OPTIONAL)</span><textarea rows="2" maxLength="180" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))} placeholder="E.g. bring a flyer; nearby hostile creatures"/></label>
-      <button type="submit" className="primary atlas-v3-full"><Plus size={15}/> Save GPS Pin</button>
+      {token?<label className="startup-preference"><input type="checkbox" checked={shareWithTribe} onChange={e=>setShareWithTribe(e.target.checked)}/><span>Share this pin with the entire tribe</span></label>:<p className="atlas-v3-hint">Sign in to Tribe Cloud to share pins with members. <button type="button" className="ghost" onClick={onOpenAccount}>Open Tribe Cloud</button></p>}
+      <button type="submit" className="primary atlas-v3-full"><Plus size={15}/> {shareWithTribe&&token?"Save Shared Tribe Pin":"Save Personal GPS Pin"}</button>
      </form>
-     <div className="atlas-v3-personal-heading"><h3>Saved markers</h3><small>{personalOnMap.length}</small></div>
-     {personalOnMap.length?<div className="atlas-v3-pinlist">{personalOnMap.map(p=><button key={p.id} type="button" className={selection===p.id?'active':''} onClick={()=>setSelection(p.id)}><span className="atlas-v3-type-dot" style={{background:colors[p.resource]||'#a98def'}}/><span>{p.title||p.resource}<small>{p.lat.toFixed(1)} LAT · {p.lon.toFixed(1)} LON</small></span></button>)}</div>:<p className="atlas-v3-empty">Your first pin will appear here after you save it.</p>}
+     <div className="atlas-v3-personal-heading"><h3>Map markers</h3><small>{personalOnMap.length}</small></div>
+     {personalOnMap.length?<div className="atlas-v3-pinlist">{personalOnMap.map(p=><button key={p.id} type="button" className={selection===p.id?'active':''} onClick={()=>setSelection(p.id)}><span className="atlas-v3-type-dot" style={{background:colors[p.resource]||'#a98def'}}/><span>{p.title||p.resource}<small>{p.shared?"TRIBE · "+(p.creatorName||"Member"):"PERSONAL"} · {p.lat.toFixed(1)} LAT · {p.lon.toFixed(1)} LON</small></span></button>)}</div>:<p className="atlas-v3-empty">Your first pin will appear here after you save it.</p>}
     </section>}
     <section className="panel atlas-v3-panel atlas-v3-selected">
      <div className="atlas-native-head"><h2><Navigation size={17}/> Selected Location</h2><span className="atlas-native-chip">PERSONAL GPS</span></div>
-     {selectedPin?<><strong style={{color:colors[selectedPin.resource]||'var(--ark-bright)'}}>{selectedPin.title||selectedPin.resource}</strong><div><span>Latitude</span><b>{selectedPin.lat.toFixed(1)}</b></div><div><span>Longitude</span><b>{selectedPin.lon.toFixed(1)}</b></div><div><span>Source</span><b>Your GPS entry</b></div>{selectedPin.note&&<p>{selectedPin.note}</p>}<button type="button" className="primary atlas-v3-full" disabled={routeIds.includes(selectedPin.id)||stops.length>=40} onClick={addStop}><Plus size={15}/>{routeIds.includes(selectedPin.id)?'Already on Route':'Add to Farming Route'}</button><button type="button" className="ghost atlas-v3-full" onClick={()=>deletePin(selectedPin)}><Trash2 size={15}/> Delete Pin</button></>:<p className="atlas-v3-empty">Select one of your saved GPS pins to inspect its details and add it to a route.</p>}
+     {selectedPin?<><strong style={{color:colors[selectedPin.resource]||'var(--ark-bright)'}}>{selectedPin.title||selectedPin.resource}</strong><div><span>Latitude</span><b>{selectedPin.lat.toFixed(1)}</b></div><div><span>Longitude</span><b>{selectedPin.lon.toFixed(1)}</b></div><div><span>Source</span><b>{selectedPin.shared?"Tribe shared pin":"Personal GPS entry"}</b></div>{selectedPin.shared&&<div><span>Created by</span><b>{selectedPin.creatorName||"Tribe member"}</b></div>}{selectedPin.note&&<p>{selectedPin.note}</p>}<button type="button" className="primary atlas-v3-full" disabled={routeIds.includes(selectedPin.id)||stops.length>=40} onClick={addStop}><Plus size={15}/>{routeIds.includes(selectedPin.id)?'Already on Route':'Add to Farming Route'}</button>{(!selectedPin.shared||selectedPin.canEdit)&&<button type="button" className="ghost atlas-v3-full" onClick={()=>deletePin(selectedPin)}><Trash2 size={15}/> {selectedPin.shared?"Delete Shared Pin":"Delete Pin"}</button>}{selectedPin.shared&&!selectedPin.canEdit&&<p className="atlas-v3-hint">Only the creator or tribe owner can edit or delete this shared pin.</p>}</>:<p className="atlas-v3-empty">Select one of your saved GPS pins to inspect its details and add it to a route.</p>}
     </section>
    </div>
     {tab==='resources'&&<FarmingRecommendations resource={farmResource} onResource={focusFarmResource} map={map} coverage={farmingCoverage} onMap={focusFarmMap} onCreature={onCreature} onRoute={planFarmRoute}/>}
   </div>
   {(error||savedMessage)&&<div className="notice" role="status">{error||savedMessage}</div>}
-  <div className="atlas-v3-foot"><Compass size={16}/><span><strong>Atlas integrity:</strong> No invented terrain images, node positions, resource totals or oil-well counts. The Island terrain is an authentic ASA map image from the ARK Official Community Wiki, hosted locally. The Island and Scorched Earth include ASA wiki datasets. The Center, Aberration, Extinction, Ragnarok, and Valguero use shared wiki community resource coordinates on genuine ASA terrain. Astraeos combines wiki ASA explorer vein references with limited independently published material farming hotspots; none are invented as complete node surveys. Lost Colony uses its dedicated ASA wiki resource dataset plus separately sourced ASA explorer Resource Outposts. Genesis: Part 1 displays historical shared community resource references on genuine ASA terrain, with incomplete separate Ocean coverage. Custom markers and saved routes are browser-local.</span></div>
+  <div className="atlas-v3-foot"><Compass size={16}/><span><strong>Atlas integrity:</strong> No invented terrain images, node positions, resource totals or oil-well counts. The Island terrain is an authentic ASA map image from the ARK Official Community Wiki, hosted locally. The Island and Scorched Earth include ASA wiki datasets. The Center, Aberration, Extinction, Ragnarok, and Valguero use shared wiki community resource coordinates on genuine ASA terrain. Astraeos combines wiki ASA explorer vein references with limited independently published material farming hotspots; none are invented as complete node surveys. Lost Colony uses its dedicated ASA wiki resource dataset plus separately sourced ASA explorer Resource Outposts. Genesis: Part 1 displays historical shared community resource references on genuine ASA terrain, with incomplete separate Ocean coverage. Personal markers and saved routes are browser-local. Tribe-shared map pins are stored in PostgreSQL and synchronized between authenticated members.</span></div>
  </div>;
 }
