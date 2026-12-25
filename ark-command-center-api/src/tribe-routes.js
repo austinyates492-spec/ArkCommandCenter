@@ -11,7 +11,7 @@ const send=(res,event,data)=>res.write(`event: ${event}\ndata: ${JSON.stringify(
 export function parseTribeEvent(raw){
  let event;try{event=JSON.parse(raw);}catch{return null;}
  if(!event||typeof event.tribeId!=='string'||typeof event.topic!=='string')return null;
- if(!UUID.test(event.tribeId)||!['timers','timer-sounds','crafting','servers'].includes(event.topic))return null;
+ if(!UUID.test(event.tribeId)||!['timers','timer-sounds','crafting','servers','resource-pins'].includes(event.topic))return null;
  return {tribeId:event.tribeId,topic:event.topic};
 }
 
@@ -71,6 +71,17 @@ export async function initializeTribeTables(pool){
    created_ms BIGINT NOT NULL,updated_by UUID REFERENCES members(id) ON DELETE SET NULL
  )`);
  await pool.query('CREATE INDEX IF NOT EXISTS tribe_scouting_notes_server ON tribe_scouting_notes(tribe_id,server_id,created_ms)');
+ await pool.query(`CREATE TABLE IF NOT EXISTS tribe_resource_pins (
+  id UUID PRIMARY KEY,tribe_id UUID NOT NULL REFERENCES tribes(id) ON DELETE CASCADE,
+  map TEXT NOT NULL,resource TEXT NOT NULL,title TEXT NOT NULL,
+  latitude NUMERIC(5,2) NOT NULL CHECK(latitude BETWEEN 0 AND 100),
+  longitude NUMERIC(5,2) NOT NULL CHECK(longitude BETWEEN 0 AND 100),
+  note TEXT NOT NULL DEFAULT '',created_by UUID REFERENCES members(id) ON DELETE SET NULL,
+  updated_by UUID REFERENCES members(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+ )`);
+ await pool.query('CREATE INDEX IF NOT EXISTS tribe_resource_pins_by_map ON tribe_resource_pins(tribe_id,map,created_at)');
+
 
  // Import the old shared server snapshot exactly once; repeated deploys never resurrect deleted entries.
  const client=await pool.connect();
@@ -177,6 +188,50 @@ export async function handleTribe(req,res,options){
   const {rows}=await pool.query(`DELETE FROM members WHERE id=$1 AND tribe_id=$2 AND role<>'owner' RETURNING id`,[memberId,user.tribe_id]);
   if(!rows.length)throw Object.assign(new Error('Member not found in your tribe.'),{status:404});
   json(res,200,{ok:true,memberId});return true;
+ }
+
+
+ if(path==='/api/v1/tribe/resource-pins'){
+  if(method==='GET'){
+   const mapFilter=new URL(req.url,'http://localhost').searchParams.get('map');
+   const values=[user.tribe_id];let where='p.tribe_id=$1';
+   if(mapFilter){if(mapFilter.length>60)bad('Invalid map.');values.push(mapFilter);where+=' AND p.map=$2';}
+   const {rows}=await pool.query(`SELECT p.*,c.display_name AS creator_name,u.display_name AS editor_name
+    FROM tribe_resource_pins p LEFT JOIN members c ON c.id=p.created_by
+    LEFT JOIN members u ON u.id=p.updated_by WHERE ${where} ORDER BY p.created_at,p.id`,values);
+   json(res,200,{pins:rows.map(p=>({id:p.id,map:p.map,resource:p.resource,title:p.title,lat:Number(p.latitude),lon:Number(p.longitude),note:p.note,createdBy:p.created_by,creatorName:p.creator_name||'Former member',updatedBy:p.updated_by,editorName:p.editor_name||'Former member',createdAt:p.created_at,updatedAt:p.updated_at,canEdit:p.created_by===user.id||user.role==='owner'}))});return true;
+  }
+  if(method==='POST'){
+   const input=await bodyJson(req);
+   const map=String(input.map||'').trim(),resource=String(input.resource||'').trim();
+   const title=String(input.title||'').trim(),note=String(input.note||'').trim();
+   const lat=Number(input.lat),lon=Number(input.lon);
+   if(!map||map.length>60||!resource||resource.length>80)bad('Choose a valid map and resource category.');
+   if(!title||title.length>60)bad('Pin name must be 1–60 characters.');
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<0||lat>100||lon<0||lon>100)bad('GPS coordinates must be between 0 and 100.');
+   if(note.length>180)bad('Scouting note must be 180 characters or fewer.');
+   const id=randomUUID();
+   await pool.query(`INSERT INTO tribe_resource_pins(id,tribe_id,map,resource,title,latitude,longitude,note,created_by,updated_by)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`,[id,user.tribe_id,map,resource,title,Math.round(lat*10)/10,Math.round(lon*10)/10,note,user.id]);
+   await notify(pool,user.tribe_id,'resource-pins');json(res,201,{ok:true,id});return true;
+  }
+ }
+ const resourcePinMatch=/^\/api\/v1\/tribe\/resource-pins\/([a-f0-9-]{36})$/i.exec(path);
+ if(resourcePinMatch&&(method==='PUT'||method==='DELETE')){
+  const id=resourcePinMatch[1];if(!UUID.test(id))bad('Invalid pin ID.');
+  const found=await pool.query('SELECT id,created_by FROM tribe_resource_pins WHERE id=$1 AND tribe_id=$2',[id,user.tribe_id]);
+  if(!found.rows.length)throw Object.assign(new Error('Pin not found in your tribe.'),{status:404});
+  if(found.rows[0].created_by!==user.id&&user.role!=='owner')throw Object.assign(new Error('You can only edit or delete pins you created. Tribe owners can manage every shared pin.'),{status:403});
+  if(method==='DELETE'){
+   await pool.query('DELETE FROM tribe_resource_pins WHERE id=$1 AND tribe_id=$2',[id,user.tribe_id]);
+   await notify(pool,user.tribe_id,'resource-pins');json(res,200,{ok:true});return true;
+  }
+  const input=await bodyJson(req),map=String(input.map||'').trim(),resource=String(input.resource||'').trim(),title=String(input.title||'').trim(),note=String(input.note||'').trim(),lat=Number(input.lat),lon=Number(input.lon);
+  if(!map||map.length>60||!resource||resource.length>80||!title||title.length>60)bad('Map, resource, and a 1–60 character pin name are required.');
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<0||lat>100||lon<0||lon>100)bad('GPS coordinates must be between 0 and 100.');
+  if(note.length>180)bad('Scouting note must be 180 characters or fewer.');
+  await pool.query(`UPDATE tribe_resource_pins SET map=$3,resource=$4,title=$5,latitude=$6,longitude=$7,note=$8,updated_by=$9,updated_at=NOW() WHERE id=$1 AND tribe_id=$2`,[id,user.tribe_id,map,resource,title,Math.round(lat*10)/10,Math.round(lon*10)/10,note,user.id]);
+  await notify(pool,user.tribe_id,'resource-pins');json(res,200,{ok:true});return true;
  }
 
  if(path==='/api/v1/tribe/timers'){
