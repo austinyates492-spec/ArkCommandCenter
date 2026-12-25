@@ -1,7 +1,7 @@
 /**
  * ARK Tribe HQ atlas data contract.
  * Official Community Wiki ASA map points are a separately attributed dataset.
- * Custom and personal map pins remain browser-local and distinct from wiki points.
+ * Custom and personal map pins remain distinct from published wiki points; optional tribe-shared pins are stored separately in the tribe database.
  */
 export const CUSTOM_PIN_RESOURCE='Custom';
 export const islandResourceTypes=[
