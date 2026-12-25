@@ -28,7 +28,7 @@ function saveLocal(key,data){try{localStorage.setItem(key,JSON.stringify(data));
 function localPins(){const a=readLocal(STORE,[]);return Array.isArray(a)?a.filter(p=>p&&typeof p.id==='string'&&typeof p.map==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=0&&p.lat<=100&&p.lon>=0&&p.lon<=100).slice(0,300):[];}
 function localRoutes(){const o=readLocal(ROUTE_STORE,{});return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}
 const farmingCoverage={'The Island':islandWikiAvailableResources,'Scorched Earth':scorchedWikiAvailableResources,'The Center':centerWikiAvailableResources,'Aberration':aberrationWikiAvailableResources,'Extinction':extinctionAtlasAvailableResources,'Ragnarok':ragnarokWikiAvailableResources,'Valguero':valgueroWikiAvailableResources,'Astraeos':astraeosAtlasAvailableResources,'Lost Colony':lostColonyAtlasAvailableResources,'Genesis: Part 1':genesisPart1WikiAvailableResources};
-export default function ResourcePage({initialTarget,onCreature,token,user,onOpenAccount}={}){
+export default function ResourcePage({initialTarget,onCreature,token,user,onOpenAccount,resourcePinsRevision=0}={}){
  const [map,setMap]=useState(maps.includes(initialTarget?.map)?initialTarget.map:'The Island');
  const [farmResource,setFarmResource]=useState(initialTarget?.resource&&initialTarget.resource!==CUSTOM_PIN_RESOURCE?initialTarget.resource:'Metal');
  const [tab,setTab]=useState(initialTarget?.pinId?'pins':'resources');
@@ -99,7 +99,7 @@ export default function ResourcePage({initialTarget,onCreature,token,user,onOpen
  const updateFilters=next=>setFiltersByMap(current=>({...current,[map]:next}));
  const persistPins=next=>{setPins(next);if(!saveLocal(STORE,next))setError('Browser storage is blocked: these pins may not survive a reload.');};
  const refreshSharedPins=useCallback(async()=>{if(!token){setSharedPins([]);setSharedStatus('Sign in to sync tribe pins.');return;}try{const data=await request('/tribe/resource-pins?map='+encodeURIComponent(map),token);setSharedPins(data.pins||[]);setSharedStatus('Tribe pins synchronized');}catch(e){setSharedStatus('Tribe pin sync unavailable: '+e.message);}},[token,map]);
- useEffect(()=>{void refreshSharedPins();if(!token)return;const timer=setInterval(()=>void refreshSharedPins(),10000);return()=>clearInterval(timer);},[refreshSharedPins,token]);
+ useEffect(()=>{void refreshSharedPins();if(!token)return;const timer=setInterval(()=>void refreshSharedPins(),10000);return()=>clearInterval(timer);},[refreshSharedPins,token,resourcePinsRevision]);
  const persistRoutes=next=>{setRoutes(next);if(!saveLocal(ROUTE_STORE,next))setError('Browser storage is blocked: this route may not survive a reload.');};
  const setRouteIds=next=>persistRoutes({...routes,[map]:next});
  const changeMap=next=>{setAreaDrawing(false);setAreaPolygon([]);setGenerated(null);setRouteStart('center');setRouteTypes(['Metal','Rich Metal','Crystal','Obsidian']);setMap(next);setSelection(null);setError('');setSavedMessage('');setSearch('');setForm({resource:'Metal',title:'',lat:'',lon:'',note:''});};
