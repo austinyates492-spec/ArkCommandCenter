@@ -216,7 +216,7 @@ export async function handleTribe(req,res,options){
    await notify(pool,user.tribe_id,'resource-pins');json(res,201,{ok:true,id});return true;
   }
  }
- const resourcePinMatch=/^\\/api\\/v1\\/tribe\\/resource-pins\\/([a-f0-9-]{36})$/i.exec(path);
+ const resourcePinMatch=/^\/api\/v1\/tribe\/resource-pins\/([a-f0-9-]{36})$/i.exec(path);
  if(resourcePinMatch&&(method==='PUT'||method==='DELETE')){
   const id=resourcePinMatch[1];if(!UUID.test(id))bad('Invalid pin ID.');
   const found=await pool.query('SELECT id,created_by FROM tribe_resource_pins WHERE id=$1 AND tribe_id=$2',[id,user.tribe_id]);
