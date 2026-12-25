@@ -64,8 +64,6 @@ const mainSpecies=Object.fromEntries(Object.entries(breedingRoster).map(([name,r
 }));
 export const species={...mainSpecies,...Object.fromEntries(Object.entries(breedingVariants).filter(([,base])=>mainSpecies[base]).map(([name,base])=>[name,{...mainSpecies[base],variantOf:base}]))};
 export const maps=['The Island','Scorched Earth','The Center','Aberration','Extinction','Ragnarok','Valguero','Astraeos','Lost Colony','Genesis: Part 1'];
-// Resource Atlas includes the additional official ASA map supported by the cooked-file spawn provider.
-export const resourceAtlasMaps=[...maps,'Dragontopia'];
 export const asaSpawnMapUrl=(map)=>{
  const slugs={'The Island':'the-island','Scorched Earth':'scorched-earth','The Center':'the-center','Aberration':'aberration','Extinction':'extinction','Ragnarok':'ragnarok','Valguero':'valguero','Astraeos':'astraeos','Lost Colony':'lost-colony','Genesis: Part 1':'genesis-part-1','Dragontopia':'dragontopia'};
  return 'https://cynickalsoftware.com/asa-spawn-map-'+(slugs[map]||'the-island')+'.html';
