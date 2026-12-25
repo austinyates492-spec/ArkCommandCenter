@@ -7,7 +7,7 @@ export default function EmbeddedMap({url,alternativeUrl,title,selection,kind='re
  const [refresh,setRefresh]=useState(0);
  const [warning,setWarning]=useState('');
  const [expanded,setExpanded]=useState(false);
- const selectedUrl=provider==='primary'?url:alternativeUrl;
+ const selectedUrl=provider==='primary'?url:(alternativeUrl||url);
  const open=async()=>{
   try{
    if(window.__TAURI_INTERNALS__)await invoke('open_external',{url:selectedUrl});
@@ -19,7 +19,7 @@ export default function EmbeddedMap({url,alternativeUrl,title,selection,kind='re
  return <div className={`mapviewer embedded-atlas ${expanded?'map-expanded':''}`}>
   <div className="mapviewerbar"><strong><MapPin size={15}/> {title}</strong><span>{selection}</span></div>
   <div className="map-tools">
-   <label className="field"><span>MAP SOURCE</span><select value={provider} onChange={e=>{setProvider(e.target.value);setRefresh(x=>x+1);setWarning('');}}><option value="primary">Interactive community map</option><option value="alternate">ARK Official Community Wiki</option></select></label>
+   <label className="field"><span>MAP SOURCE</span><select value={provider} onChange={e=>{setProvider(e.target.value);setRefresh(x=>x+1);setWarning('');}}><option value="primary">Interactive community map</option>{alternativeUrl&&<option value="alternate">ARK Official Community Wiki</option>}</select></label>
    <button className="ghost" onClick={()=>setRefresh(n=>n+1)} title="Reload map"><RefreshCw size={15}/> Reload</button>
    <button className="ghost" onClick={()=>setExpanded(x=>!x)}>{expanded?<Minimize2 size={15}/>:<Maximize2 size={15}/>} {expanded?'Exit Large View':'Larger Map'}</button>
    <button className="ghost" onClick={copy}><Copy size={15}/> Copy URL</button>
