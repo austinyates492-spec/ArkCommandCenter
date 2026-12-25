@@ -65,6 +65,41 @@ export const astraeosSpecificResources=[
  {id:'Gas Vein',color:'#b9ed8b'},
  {id:'Water Vein',color:'#67c9f5'}
 ];
+export const astraeosCompleteResources=[
+ {id:'Metal',color:'#b7bdc8'},
+ {id:'Rich Metal',color:'#f1c05c'},
+ {id:'Crystal',color:'#b98cff'},
+ {id:'Silica Pearls',color:'#dbf3ff'},
+ {id:'Obsidian',color:'#8583ba'},
+ {id:'Blue Gem',color:'#579bff'},
+ {id:'Green Gem',color:'#66dfac'},
+ {id:'Oil',color:'#4cd8f0'},
+ {id:'Black Pearl',color:'#33384a'},
+ {id:'Organic Polymer',color:'#d7a9ec'},
+ {id:'Sulfur',color:'#e6db64'},
+ {id:'Element Shards',color:'#b7a1ff'},
+ {id:'Salt',color:'#e6d5be'},
+ {id:'Rare Flower',color:'#f09ac1'},
+ {id:'Rare Mushroom',color:'#eeb86d'},
+ {id:'Bee Hive',color:'#f3c94d'},
+ {id:'Clay',color:'#cfa58c'},
+ {id:'Condensed Gas',color:'#a6deb7'},
+ {id:'Sap',color:'#bda988'},
+ {id:'Red Crystallized Sap',color:'#f58aa6'},
+ {id:'Blue Crystallized Sap',color:'#70afff'},
+ {id:'Fungal Wood',color:'#c49a6c'},
+ {id:'Corrupted Wood',color:'#9b7b62'},
+ {id:'Silk',color:'#f3ceaf'},
+ {id:'Cactus Sap',color:'#b6d58c'},
+ {id:'Sand',color:'#d8c39b'},
+ {id:'Cementing Paste',color:'#d2d6b5'},
+ {id:'Wild Crops',color:'#8bcf78'},
+ {id:'Oil Vein',color:'#df98ff'},
+ {id:'Water Vein',color:'#67c9f5'},
+ {id:'Gas Vein',color:'#b9ed8b'},
+ {id:'Plant Species X',color:'#a9ea72'},
+ {id:'Beaver Dam',color:'#79c7ac'}
+];
 export const valgueroSpecificResources=[
  {id:'Black Pearls',color:'#323b53'},
  {id:'Cactus Sap',color:'#b3d38b'},
@@ -144,7 +179,7 @@ export const scorchedSpecificResources=[
 export function resourcesForMap(map){
  if(map==='Genesis: Part 1')return [...islandResourceTypes,...genesisPart1SpecificResources,oilVeinResource];
  if(map==='Lost Colony')return [...islandResourceTypes,...lostColonySpecificResources];
- if(map==='Astraeos')return [...islandResourceTypes.filter(r=>r.id!=='Rich Metal'),...astraeosSpecificResources,oilVeinResource];
+ if(map==='Astraeos')return astraeosCompleteResources;
  if(map==='Valguero')return [...islandResourceTypes,...valgueroSpecificResources,oilVeinResource];
  if(map==='Ragnarok')return [...islandResourceTypes,...ragnarokSpecificResources,oilVeinResource];
  if(map==='Extinction')return [...islandResourceTypes,...extinctionSpecificResources];
