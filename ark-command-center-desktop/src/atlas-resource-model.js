@@ -58,27 +58,36 @@ export const lostColonySpecificResources=[
  {id:'Resource Outpost',color:'#ffad65'}
 ];
 export const astraeosSpecificResources=[
- {id:'Black Pearls',color:'#252b42'},
- {id:'Rich Metal',color:'#f1c05c'},
- {id:'Sulfur',color:'#e6db64'},
- {id:'Silk',color:'#f3ceaf'},
- {id:'Gas Vein',color:'#b9ed8b'},
- {id:'Water Vein',color:'#67c9f5'}
+ {id:'Metal',color:'#8a8f98'},
+ {id:'Rich Metal',color:'#c27c2c'},
+ {id:'Obsidian',color:'#5b3f8c'},
+ {id:'Crystal',color:'#1fa3b8'},
+ {id:'Element Gem',color:'#e23d6e'},
+ {id:'BioLum Gem',color:'#2fd17a'},
+ {id:'Fertile Gem',color:'#9b59d0'},
+ {id:'Silica Pearls',color:'#d64f8a'},
+ {id:'Sulfur',color:'#d8c12a'},
+ {id:'Oil Rock',color:'#6b5a3a'},
+ {id:'Salt',color:'#e9e4d8'},
+ {id:'Oil Vein / Oil Well',color:'#3b3b3b'},
+ {id:'Caves / Artifacts',color:'#b5452d'},
+ {id:'Obelisks & terminals',color:'#2f6fd6'},
+ {id:'Water Vein',color:'#2b8fe0'},
+ {id:'Gas Vein',color:'#7a9b1f'},
+ {id:'Wyvern & drake nests',color:'#c0392b'},
+ {id:'Beaver Dam',color:'#8a5a2b'},
+ {id:'OSD (Orbital Supply Drop)',color:'#c9a227'}
 ];
-export const astraeosCompleteResources=[
- {id:'Metal',color:'#b7bdc8'},
- {id:'Rich Metal',color:'#f1c05c'},
- {id:'Crystal',color:'#b98cff'},
- {id:'Silica Pearls',color:'#dbf3ff'},
- {id:'Obsidian',color:'#8583ba'},
+// Keep the original 33 cooked-map filter names available for saved pins and
+// manual scouting. The native overlay only marks categories present in the
+// dedicated-server extraction; the remaining filters are personal-pin layers.
+export const astraeosLegacyResources=[
  {id:'Blue Gem',color:'#579bff'},
  {id:'Green Gem',color:'#66dfac'},
  {id:'Oil',color:'#4cd8f0'},
  {id:'Black Pearl',color:'#33384a'},
  {id:'Organic Polymer',color:'#d7a9ec'},
- {id:'Sulfur',color:'#e6db64'},
  {id:'Element Shards',color:'#b7a1ff'},
- {id:'Salt',color:'#e6d5be'},
  {id:'Rare Flower',color:'#f09ac1'},
  {id:'Rare Mushroom',color:'#eeb86d'},
  {id:'Bee Hive',color:'#f3c94d'},
@@ -97,8 +106,11 @@ export const astraeosCompleteResources=[
  {id:'Oil Vein',color:'#df98ff'},
  {id:'Water Vein',color:'#67c9f5'},
  {id:'Gas Vein',color:'#b9ed8b'},
- {id:'Plant Species X',color:'#a9ea72'},
- {id:'Beaver Dam',color:'#79c7ac'}
+ {id:'Plant Species X',color:'#a9ea72'}
+];
+export const astraeosCompleteResources=[
+ ...astraeosSpecificResources,
+ ...astraeosLegacyResources.filter(old=>!astraeosSpecificResources.some(current=>current.id===old.id))
 ];
 export const valgueroSpecificResources=[
  {id:'Black Pearls',color:'#323b53'},

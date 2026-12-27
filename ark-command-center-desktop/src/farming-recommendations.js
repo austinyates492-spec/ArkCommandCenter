@@ -393,6 +393,90 @@ const raw={
   ],
   "Harvest compatible fungal trees in relevant biomes."
  ],
+ "Element Gem": [
+  "Element_Gem",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable gem-bearing nodes","Mantis|Use an appropriate pick"],
+  "Mine the Element Gem deposits shown by the Astraeos resource layer; exact yield depends on server settings."
+ ],
+ "BioLum Gem": [
+  "BioLum_Gem",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable gem-bearing nodes","Mantis|Use an appropriate pick"],
+  "Mine the BioLum Gem deposits shown by the Astraeos resource layer; bring a weight mount for longer runs."
+ ],
+ "Fertile Gem": [
+  "Fertile_Gem",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable gem-bearing nodes","Mantis|Use an appropriate pick"],
+  "Mine the Fertile Gem deposits shown by the Astraeos resource layer; verify the local node in-game."
+ ],
+ "Oil Rock": [
+  "Oil",
+  "Metal Pick",
+  ["Ankylosaurus|Accessible land nodes","Dunkleosteus|Underwater oil nodes"],
+  "This is a gatherable oil rock layer; it is separate from pumpable Oil Veins."
+ ],
+ "Caves / Artifacts": [
+  "Artifact",
+  "Exploration / cave gear",
+  [],
+  "Use this as a cave and artifact scouting reference, not a guaranteed resource deposit."
+ ],
+ "Obelisks & terminals": [
+  "Obelisk",
+  "Travel / terminal access",
+  [],
+  "These are points of interest for travel and terminal access, not harvestable resources."
+ ],
+ "Wyvern & drake nests": [
+  "Wyvern",
+  "Combat / egg collection gear",
+  [],
+  "Nest markers are scouting references. Check the nest in-game and plan for nearby hostile creatures."
+ ],
+ "Sap": [
+  "Sap",
+  "Tree Sap Tap / map-specific source",
+  [],
+  "Use the documented sap source for the map; some maps use tree taps or special crystallized trees."
+ ],
+ "Red Crystallized Sap": [
+  "Red_Crystallized_Sap",
+  "Hatchet / map-specific source",
+  [],
+  "Harvest the red crystallized sap trees or nodes documented for this map."
+ ],
+ "Blue Crystallized Sap": [
+  "Blue_Crystallized_Sap",
+  "Hatchet / map-specific source",
+  [],
+  "Harvest the blue crystallized sap trees or nodes documented for this map."
+ ],
+ "Corrupted Wood": [
+  "Corrupted_Wood",
+  "Metal Hatchet",
+  [],
+  "Harvest the corrupted trees shown on the map; use a weight mount for longer gathering trips."
+ ],
+ "Sand": [
+  "Sand",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable sand-bearing rocks"],
+  "Mine sand-bearing rocks in the appropriate biome."
+ ],
+ "Cementing Paste": [
+  "Cementing_Paste",
+  "Inventory / crafting",
+  ["Beelzebufo|Insect harvesting","Castoroides|Loot beaver dams"],
+  "Collect from beaver dams or craft from the appropriate ingredients."
+ ],
+ "Wild Crops": [
+  "Wild_Crops",
+  "Hands / suitable harvesting mount",
+  ["Therizinosaurus|Delicate plant harvesting","Moschops|Bush harvesting"],
+  "Use these markers to scout wild crop patches; verify the plant and harvest yield in-game."
+ ],
  "Element": [
   "Element",
   "Map-specific event / crafting",
@@ -401,6 +485,6 @@ const raw={
  ]
 };
 export const farmingResourceNames=Object.keys(raw).sort();
-export function canonicalFarmingResource(name){return String(name||'').replace(/ \(Cave\)$/,'').replace(/^Rich Metal$/,'Metal');}
+export function canonicalFarmingResource(name){const value=String(name||'').replace(/ \(Cave\)$/,'');const aliases={'Rich Metal':'Metal','Oil Rock':'Oil','Oil Vein':'Oil Vein / Oil Well','Blue Gem':'Blue Gems','Green Gem':'Green Gems','Rare Flower':'Rare Flowers','Rare Mushroom':'Rare Mushrooms','Black Pearl':'Black Pearls','Condensed Gas':'Gas'};return aliases[value]||value;}
 export function farmingGuide(name){const r=raw[canonicalFarmingResource(name)];if(!r)return null;return {resource:name,source:'https://ark.wiki.gg/wiki/'+r[0],tools:r[1],creatures:r[2].map(x=>{const [name,role]=x.split('|');return {name,role};}),tip:r[3]};}
 export function farmingMapOptions(resource,coverage){return Object.entries(coverage).flatMap(([map,types])=>{const matched=types.filter(t=>canonicalFarmingResource(t)===canonicalFarmingResource(resource));return matched.length?[{map,layers:matched}]:[];});}

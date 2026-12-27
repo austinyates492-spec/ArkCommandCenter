@@ -30,6 +30,7 @@ jobs:
         working-directory: ark-command-center-desktop
         run: npm test
       - name: Build production web interface
+        if: always()
         working-directory: ark-command-center-desktop
         run: npm run build
       - name: Install mobile browser test runner

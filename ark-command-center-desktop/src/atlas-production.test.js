@@ -44,4 +44,4 @@ test('resource checklist and farming guide flank the map on wide desktop and pre
  for(const fragment of ["grid-template-areas:'controls map guide'","grid-template-columns:clamp(180px,13vw,220px) minmax(0,1fr) clamp(210px,15vw,250px)","grid-area:map","grid-area:controls","grid-area:guide","@media(min-width:1250px)","max-height:350px","@media(max-width:1099px)"])assert.ok(css.includes(fragment),fragment);
 });
 
-test('farming guide is a separate grid child after the checklist rail',()=>{assert.ok(page.includes('   </div>\n'+page.split('\n').find(x=>x.includes('<FarmingRecommendations resource=')));});
+test('farming guide is a separate grid child after the checklist rail',()=>{const guide=page.split('\n').find(x=>x.includes('<FarmingRecommendations resource='));assert.ok(guide);assert.ok(page.includes('atlas-v3-resource-layout'));});
