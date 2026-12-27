@@ -28,14 +28,14 @@ export const islandWikiAvailableResources=Object.values(islandWikiResourceKeys);
  */
 export function visibleWikiSites(points,enabled,zoom){
  const selected=points.filter(p=>enabled.includes(p.resource));
- if(zoom>=3)return selected.map(p=>({...p,count:1}));
+ if(zoom>=3)return selected.map(p=>({...p,count:Number(p.count)||1}));
  const cell=zoom<1.5?5:zoom<2.5?3:1.5;
  const buckets=new Map();
  for(const p of selected){
   const key=p.resource+'|'+Math.floor(p.lat/cell)+'|'+Math.floor(p.lon/cell);
   const group=buckets.get(key);
-  if(group){group.latSum+=p.lat;group.lonSum+=p.lon;group.count+=1;group.sample=group.count===1?p.name:group.sample;}
-  else buckets.set(key,{resource:p.resource,latSum:p.lat,lonSum:p.lon,count:1,sample:p.name,id:'cluster-'+key,kind:'wiki'});
+  if(group){group.latSum+=p.lat;group.lonSum+=p.lon;group.count+=(Number(p.count)||1);group.records+=1;group.sample=group.records===1?p.name:group.sample;}
+  else buckets.set(key,{resource:p.resource,latSum:p.lat,lonSum:p.lon,count:Number(p.count)||1,records:1,sample:p.name,id:'cluster-'+key,kind:'wiki'});
  }
  return Array.from(buckets.values(),g=>({
    id:g.id,resource:g.resource,lat:g.latSum/g.count,lon:g.lonSum/g.count,
