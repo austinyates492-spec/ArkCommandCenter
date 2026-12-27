@@ -179,6 +179,10 @@ export default function ResourcePage({initialTarget,onCreature}={}){
       <div className="atlas-v3-pinlist">{savedPlans.filter(p=>p.map===map).map(p=><div key={p.id} className="atlas-v3-saved-plan"><button type="button" onClick={()=>loadGeneratedPlan(p)}>{p.name}<small>{p.stops.length} stops · {p.mode}</small></button><button type="button" aria-label={'Delete '+p.name} onClick={()=>deleteGeneratedPlan(p.id)}><Trash2 size={16}/></button></div>)}</div></details>
      </>}
     </section>}
+    {(tab==='resources'||tab==='routes')&&!nativeAtlas&&<section className="panel atlas-v3-panel atlas-v3-planner">
+     <div className="atlas-native-head"><h2><Route size={17}/> Area Farming Planner</h2><span className="atlas-native-chip">GPS ROUTING</span></div>
+     <p className="atlas-v3-hint">This map's current source does not provide native GPS resource coordinates for route generation. The map remains available through its source provider; native GPS farming tools will appear when verified coordinates are available.</p>
+    </section>}
     {tab==='routes'&&<section className="panel atlas-v3-panel">
      <div className="atlas-native-head"><h2><Route size={17}/> Farming Route</h2><span className="atlas-native-chip">{stops.length} STOPS</span></div>
      <p className="atlas-v3-hint">Manual route from personal pins.</p>
