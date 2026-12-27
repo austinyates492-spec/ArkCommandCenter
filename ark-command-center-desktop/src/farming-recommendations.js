@@ -393,6 +393,48 @@ const raw={
   ],
   "Harvest compatible fungal trees in relevant biomes."
  ],
+ "Element Gem": [
+  "Element_Gem",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable gem-bearing nodes","Mantis|Use an appropriate pick"],
+  "Mine the Element Gem deposits shown by the Astraeos resource layer; exact yield depends on server settings."
+ ],
+ "BioLum Gem": [
+  "BioLum_Gem",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable gem-bearing nodes","Mantis|Use an appropriate pick"],
+  "Mine the BioLum Gem deposits shown by the Astraeos resource layer; bring a weight mount for longer runs."
+ ],
+ "Fertile Gem": [
+  "Fertile_Gem",
+  "Metal Pick",
+  ["Ankylosaurus|Harvest suitable gem-bearing nodes","Mantis|Use an appropriate pick"],
+  "Mine the Fertile Gem deposits shown by the Astraeos resource layer; verify the local node in-game."
+ ],
+ "Oil Rock": [
+  "Oil",
+  "Metal Pick",
+  ["Ankylosaurus|Accessible land nodes","Dunkleosteus|Underwater oil nodes"],
+  "This is a gatherable oil rock layer; it is separate from pumpable Oil Veins."
+ ],
+ "Caves / Artifacts": [
+  "Artifact",
+  "Exploration / cave gear",
+  [],
+  "Use this as a cave and artifact scouting reference, not a guaranteed resource deposit."
+ ],
+ "Obelisks & terminals": [
+  "Obelisk",
+  "Travel / terminal access",
+  [],
+  "These are points of interest for travel and terminal access, not harvestable resources."
+ ],
+ "Wyvern & drake nests": [
+  "Wyvern",
+  "Combat / egg collection gear",
+  [],
+  "Nest markers are scouting references. Check the nest in-game and plan for nearby hostile creatures."
+ ],
  "Element": [
   "Element",
   "Map-specific event / crafting",
