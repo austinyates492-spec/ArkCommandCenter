@@ -21,6 +21,7 @@ test('Astraeos native overlay exposes all 19 dedicated-server categories and rea
   assert.equal(astraeosSpecificResources.length,19);
   assert.equal(astraeosAtlasAvailableResources.length,19);
   assert.equal(astraeosAtlasPoints.length,4941);
+  assert.equal(astraeosAtlasPoints.reduce((sum,p)=>sum+(Number(p.count)||1),0),35493);
   for(const resource of astraeosAtlasAvailableResources)assert.ok(resourcesForMap('Astraeos').some(r=>r.id===resource),resource);
   for(const point of astraeosAtlasPoints)assert.ok(point.lat>=0&&point.lat<=100&&point.lon>=0&&point.lon<=100,point.id);
 });
