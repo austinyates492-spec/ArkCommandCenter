@@ -49,6 +49,7 @@ export const astraeosAtlasSource={
  verifiedASA:true,
  gridSize:'1-degree GPS grid squares',
  recordCount:astraeosAtlasPoints.length,
+ nodeCount:astraeosAtlasPoints.reduce((sum,point)=>sum+(Number(point.count)||1),0),
 };
 
 // Preserve the earlier, separately attributed wiki explorer references for
