@@ -10,6 +10,7 @@ on:
       - feature/astraeos-native-resource-layer
     paths:
       - 'ark-command-center-desktop/**'
+      - '.github/workflows/astraeos-native-atlas-build.yml'
 
 jobs:
   build:
