@@ -36,7 +36,7 @@ test('authentic map keeps theme-aware mobile layout and external links',()=>{
 });
 
 test('Island imported resource overlay remains separate from custom personal GPS pins',()=>{
- assert.ok(page.includes('enabledResources={enabled}'));
+ assert.ok(page.includes('enabledResources={mapEnabled}'));
  assert.ok(page.includes('onSaveAt={saveAtMapPoint}'));
  assert.ok(page.includes('Custom Pin'));
 });
