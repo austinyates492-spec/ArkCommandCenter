@@ -35,11 +35,11 @@ export function visibleWikiSites(points,enabled,zoom){
   const key=p.resource+'|'+Math.floor(p.lat/cell)+'|'+Math.floor(p.lon/cell);
   const group=buckets.get(key);
   if(group){group.latSum+=p.lat;group.lonSum+=p.lon;group.count+=(Number(p.count)||1);group.records+=1;group.sample=group.records===1?p.name:group.sample;}
-  else buckets.set(key,{resource:p.resource,latSum:p.lat,lonSum:p.lon,count:Number(p.count)||1,records:1,sample:p.name,id:'cluster-'+key,kind:'wiki'});
+  else buckets.set(key,{resource:p.resource,latSum:p.lat,lonSum:p.lon,count:Number(p.count)||1,records:1,sample:p.name,note:p.note||'',id:'cluster-'+key,kind:p.kind||'wiki',source:p.source||'ARK Official Community Wiki'});
  }
  return Array.from(buckets.values(),g=>({
-   id:g.id,resource:g.resource,lat:g.latSum/g.count,lon:g.lonSum/g.count,
-   count:g.count,name:g.count===1?g.sample:g.count+' mapped sites in this region',
-   source:'ARK Official Community Wiki',kind:'wiki'
+   id:g.id,resource:g.resource,lat:g.latSum/g.records,lon:g.lonSum/g.records,
+   count:g.count,name:g.kind==='server-file-grid'?g.count+' nodes in this region':g.records===1?g.sample:g.records+' mapped sites in this region',
+   note:g.note,source:g.source,kind:g.kind
  }));
 }
