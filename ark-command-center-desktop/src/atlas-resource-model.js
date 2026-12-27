@@ -69,16 +69,49 @@ export const astraeosSpecificResources=[
  {id:'Sulfur',color:'#d8c12a'},
  {id:'Oil Rock',color:'#6b5a3a'},
  {id:'Salt',color:'#e9e4d8'},
- {id:'Oil veins',color:'#3b3b3b'},
+ {id:'Oil Vein / Oil Well',color:'#3b3b3b'},
  {id:'Caves / Artifacts',color:'#b5452d'},
  {id:'Obelisks & terminals',color:'#2f6fd6'},
- {id:'Water veins',color:'#2b8fe0'},
- {id:'Gas veins',color:'#7a9b1f'},
+ {id:'Water Vein',color:'#2b8fe0'},
+ {id:'Gas Vein',color:'#7a9b1f'},
  {id:'Wyvern & drake nests',color:'#c0392b'},
- {id:'Beaver dams',color:'#8a5a2b'},
- {id:'Orbital supply drops',color:'#c9a227'}
+ {id:'Beaver Dam',color:'#8a5a2b'},
+ {id:'OSD (Orbital Supply Drop)',color:'#c9a227'}
 ];
-export const astraeosCompleteResources=astraeosSpecificResources;
+// Keep the original 33 cooked-map filter names available for saved pins and
+// manual scouting. The native overlay only marks categories present in the
+// dedicated-server extraction; the remaining filters are personal-pin layers.
+export const astraeosLegacyResources=[
+ {id:'Blue Gem',color:'#579bff'},
+ {id:'Green Gem',color:'#66dfac'},
+ {id:'Oil',color:'#4cd8f0'},
+ {id:'Black Pearl',color:'#33384a'},
+ {id:'Organic Polymer',color:'#d7a9ec'},
+ {id:'Element Shards',color:'#b7a1ff'},
+ {id:'Rare Flower',color:'#f09ac1'},
+ {id:'Rare Mushroom',color:'#eeb86d'},
+ {id:'Bee Hive',color:'#f3c94d'},
+ {id:'Clay',color:'#cfa58c'},
+ {id:'Condensed Gas',color:'#a6deb7'},
+ {id:'Sap',color:'#bda988'},
+ {id:'Red Crystallized Sap',color:'#f58aa6'},
+ {id:'Blue Crystallized Sap',color:'#70afff'},
+ {id:'Fungal Wood',color:'#c49a6c'},
+ {id:'Corrupted Wood',color:'#9b7b62'},
+ {id:'Silk',color:'#f3ceaf'},
+ {id:'Cactus Sap',color:'#b6d58c'},
+ {id:'Sand',color:'#d8c39b'},
+ {id:'Cementing Paste',color:'#d2d6b5'},
+ {id:'Wild Crops',color:'#8bcf78'},
+ {id:'Oil Vein',color:'#df98ff'},
+ {id:'Water Vein',color:'#67c9f5'},
+ {id:'Gas Vein',color:'#b9ed8b'},
+ {id:'Plant Species X',color:'#a9ea72'}
+];
+export const astraeosCompleteResources=[
+ ...astraeosSpecificResources,
+ ...astraeosLegacyResources.filter(old=>!astraeosSpecificResources.some(current=>current.id===old.id))
+];
 export const valgueroSpecificResources=[
  {id:'Black Pearls',color:'#323b53'},
  {id:'Cactus Sap',color:'#b3d38b'},
